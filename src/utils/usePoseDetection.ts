@@ -6,15 +6,21 @@ import {
   type Measurements,
   type TopFrame,
 } from "../Form/Backend/calculations";
-import { normalizeYoloLandmarks } from "../Form/Backend/drawPoseFrame";
-import { updatePoseMeasurements } from "../Form/Backend/updatePoseMeasurements";
-import detect, { YOLO_ANALYSIS_FPS } from "../Form/Backend/detect";
-import { detectYolo26Pose, type PosePoint } from "../yolo26Pose";
+import detect from "../Form/Backend/detect";
+import {
+  analyzeVideoPoses,
+  getClipRange,
+  rebuildPoseMeasurements,
+  seekVideoTo,
+} from "../Form/Backend/analyzeVideoPoses";
 import type { CompletedAnalysis } from "../Career/careerSessions";
+import type { PosePoint } from "../Form/types";
+import type { YoloDownloadResource } from "../Form/Backend/yolo26Pose";
 
 interface UsePoseDetectionProps {
   videoURL: string;
   dominantHand: "left" | "right" | null;
+  fastAnalysis: boolean;
   videoRef: React.RefObject<HTMLVideoElement | null>;
   canvasRef: React.RefObject<HTMLCanvasElement | null>;
   setErrorFeedback: React.Dispatch<React.SetStateAction<string | null>>;
@@ -36,64 +42,23 @@ interface UsePoseDetectionProps {
   onAnalysisComplete: (analysis: CompletedAnalysis) => void;
   setIsAnalyzing: React.Dispatch<React.SetStateAction<boolean>>;
   setAnalysisProgress: React.Dispatch<React.SetStateAction<number>>;
-}
-
-function seekVideoTo(
-  video: HTMLVideoElement,
-  timestamp: number,
-  force = false,
-) {
-  if (!force && Math.abs(video.currentTime - timestamp) <= 0.001) {
-    if (video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) {
-      return Promise.resolve();
-    }
-
-    return new Promise<void>((resolve, reject) => {
-      const onLoadedData = () => {
-        video.removeEventListener("error", onError);
-        resolve();
-      };
-      const onError = () => {
-        video.removeEventListener("loadeddata", onLoadedData);
-        reject(new Error("Unable to load the video frame."));
-      };
-
-      video.addEventListener("loadeddata", onLoadedData, { once: true });
-      video.addEventListener("error", onError, { once: true });
-      if (video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) {
-        video.removeEventListener("loadeddata", onLoadedData);
-        video.removeEventListener("error", onError);
-        resolve();
-      }
-    });
-  }
-
-  return new Promise<void>((resolve, reject) => {
-    const onSeeked = () => {
-      video.removeEventListener("error", onError);
-      resolve();
-    };
-    const onError = () => {
-      video.removeEventListener("seeked", onSeeked);
-      reject(new Error("Unable to seek through the video."));
-    };
-
-    video.addEventListener("seeked", onSeeked, { once: true });
-    video.addEventListener("error", onError, { once: true });
-    video.currentTime = timestamp;
-  });
+  setDownloadingResource: React.Dispatch<
+    React.SetStateAction<YoloDownloadResource | null>
+  >;
 }
 
 export function usePoseDetection(props: UsePoseDetectionProps) {
   const {
     videoURL,
     dominantHand,
+    fastAnalysis,
     videoRef,
     canvasRef,
     setErrorFeedback,
     updateFeedbackFromLatestMeasurements,
     setIsAnalyzing,
     setAnalysisProgress,
+    setDownloadingResource,
     ...setters
   } = props;
 
@@ -108,15 +73,20 @@ export function usePoseDetection(props: UsePoseDetectionProps) {
   const lastVideoTimeRef = useRef(-1);
   const analysisFinalizedRef = useRef(false);
   const yoloPoseCacheRef = useRef<Map<number, PosePoint[] | null>>(new Map());
+  const poseReplacementCacheRef = useRef<
+    Map<number, Map<number, PosePoint>>
+  >(new Map());
 
   useEffect(() => {
     if (!videoURL || dominantHand === null) return;
 
+    const clipRange = getClipRange(videoURL);
     const video = videoRef.current;
     if (!video) return;
 
     let cancelled = false;
-    const playbackRate = 0.6;
+    setDownloadingResource(null);
+    const playbackRate = fastAnalysis ? 1 : 0.6;
     setIsAnalyzing(true);
     videoRef.current?.pause();
 
@@ -124,6 +94,25 @@ export function usePoseDetection(props: UsePoseDetectionProps) {
       if (video) {
         video.crossOrigin = "anonymous";
         video.onloadedmetadata = () => {
+          if (!Number.isFinite(video.duration) || video.duration <= 0) {
+            setIsAnalyzing(false);
+            setErrorFeedback("⚠️ Video duration is unavailable for analysis.");
+            return;
+          }
+
+          const clipStart = Math.max(0, clipRange?.start ?? 0);
+          const clipEnd = Math.min(
+            video.duration,
+            clipRange?.end ?? video.duration,
+          );
+          if (clipStart >= clipEnd) {
+            setIsAnalyzing(false);
+            setErrorFeedback(
+              "⚠️ The selected video clip has no usable duration.",
+            );
+            return;
+          }
+
           topFramesRef.current = [];
           kneeFramesRef.current = [];
           latestMeasurementsRef.current = emptyMeasurements();
@@ -144,7 +133,9 @@ export function usePoseDetection(props: UsePoseDetectionProps) {
             videoRef,
             canvasRef,
             yoloPoseCacheRef,
+            poseReplacementCacheRef,
             analysisFinalizedRef,
+            isAnalysisCancelled: () => cancelled,
             animationFrameIdRef,
             lastVideoTimeRef,
             latestMeasurementsRef,
@@ -153,27 +144,11 @@ export function usePoseDetection(props: UsePoseDetectionProps) {
             lowestKneeAngleRef,
             similarityRef,
             dominantHand,
+            fastAnalysis,
+            endTime: clipEnd,
             setErrorFeedback,
             updateFeedbackFromLatestMeasurements,
             ...setters,
-          };
-
-          const rebuildMeasurements = () => {
-            topFramesRef.current = [];
-            kneeFramesRef.current = [];
-            latestMeasurementsRef.current = emptyMeasurements();
-            lowestKneeAngleRef.current = Infinity;
-
-            const cachedPoses = [...yoloPoseCacheRef.current.entries()].sort(
-              ([firstFrame], [secondFrame]) => firstFrame - secondFrame,
-            );
-            for (const [, pose] of cachedPoses) {
-              if (!pose) continue;
-              updatePoseMeasurements(
-                detectProps,
-                normalizeYoloLandmarks(pose, video),
-              );
-            }
           };
 
           startDetectingRef.current = () => detect(detectProps);
@@ -184,20 +159,28 @@ export function usePoseDetection(props: UsePoseDetectionProps) {
             video.pause();
             analysisFinalizedRef.current = false;
             lastVideoTimeRef.current = -1;
-            rebuildMeasurements();
-            await seekVideoTo(video, 0);
+            rebuildPoseMeasurements(
+              detectProps,
+              video,
+              yoloPoseCacheRef.current,
+              poseReplacementCacheRef.current,
+            );
+            await seekVideoTo(video, clipStart);
             video.playbackRate = playbackRate;
             await video.play();
           };
 
           const startPlayback = async () => {
             if (cancelled) return;
-            await seekVideoTo(video, 0);
+            await seekVideoTo(video, clipStart);
             if (cancelled) return;
             lastVideoTimeRef.current = -1;
             video.playbackRate = playbackRate;
             setIsAnalyzing(false);
             video.onplaying = () => startDetectingRef.current();
+            video.ontimeupdate = () => {
+              if (video.currentTime >= clipEnd) video.pause();
+            };
             try {
               await video.play();
             } catch (err) {
@@ -209,67 +192,21 @@ export function usePoseDetection(props: UsePoseDetectionProps) {
           setIsAnalyzing(true);
           setAnalysisProgress(0);
           yoloPoseCacheRef.current.clear();
-          let totalSeekMs = 0;
-          let totalSessionLoadMs = 0;
-          let totalPreprocessingMs = 0;
-          let totalInferenceMs = 0;
-          let executionProvider: string | null = null;
-          let samples = 0;
-
-          void (async () => {
-            try {
-              if (!Number.isFinite(video.duration)) {
-                throw new Error("Video duration is unavailable.");
-              }
-              const frameCount = Math.max(
-                1,
-                Math.floor(video.duration * YOLO_ANALYSIS_FPS) + 1,
-              );
-
-              for (let frame = 0; frame < frameCount; frame += 1) {
-                if (cancelled) return;
-                const timestamp =
-                  frame === frameCount - 1
-                    ? Math.max(0, video.duration - 0.001)
-                    : frame / YOLO_ANALYSIS_FPS;
-                const seekStarted = performance.now();
-                await seekVideoTo(video, timestamp);
-                totalSeekMs += performance.now() - seekStarted;
-                if (cancelled) return;
-
-                const pose = await detectYolo26Pose(video, (timings) => {
-                  executionProvider = timings.executionProvider;
-                  totalSessionLoadMs += timings.sessionLoadMs;
-                  totalPreprocessingMs += timings.preprocessingMs;
-                  totalInferenceMs += timings.inferenceMs;
-                  samples += 1;
-                });
-                if (cancelled) return;
-                yoloPoseCacheRef.current.set(frame, pose);
-                setAnalysisProgress((frame + 1) / frameCount);
-              }
-
-              rebuildMeasurements();
-
-              console.info("YOLO26s-Pose analysis performance", {
-                executionProvider,
-                samples,
-                sampleRate: YOLO_ANALYSIS_FPS,
-                seekingMs: Math.round(totalSeekMs),
-                sessionLoadMs: Math.round(totalSessionLoadMs),
-                preprocessingMs: Math.round(totalPreprocessingMs),
-                inferenceMs: Math.round(totalInferenceMs),
-              });
-              await startPlayback();
-            } catch (err) {
-              if (cancelled) return;
-              console.error("YOLO analysis failed:", err);
-              setIsAnalyzing(false);
-              setErrorFeedback(
-                "⚠️ Unable to complete YOLO analysis. Check your connection and try again.",
-              );
-            }
-          })();
+          poseReplacementCacheRef.current.clear();
+          void analyzeVideoPoses({
+            video,
+            clipStart,
+            clipEnd,
+            fastAnalysis,
+            detectProps,
+            yoloPoseCacheRef,
+            poseReplacementCacheRef,
+            setAnalysisProgress,
+            setIsAnalyzing,
+            onDownloadStatusChange: setDownloadingResource,
+            setErrorFeedback,
+            onAnalysisReady: startPlayback,
+          });
         };
         video.src = videoURL;
       }
@@ -286,9 +223,10 @@ export function usePoseDetection(props: UsePoseDetectionProps) {
       if (video) {
         video.onloadedmetadata = null;
         video.onplaying = null;
+        video.ontimeupdate = null;
       }
     };
-  }, [videoURL, dominantHand]);
+  }, [videoURL, dominantHand, fastAnalysis, setDownloadingResource]);
 
   return {
     topFramesRef,

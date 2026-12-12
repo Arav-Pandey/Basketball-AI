@@ -1,22 +1,19 @@
 import type { Handler, HandlerResponse } from "@netlify/functions";
-import type { Document, Filter } from "mongodb";
+import type { Filter } from "mongodb";
 import {
-  CAREER_SESSIONS_STORAGE_KEY,
-  createCareerSession,
-  isCareerSession,
-  sanitizeCareerSession,
   type AnalysisScores,
-  type CareerSession,
-  type CareerSummary,
 } from "../../src/Career/careerSessions";
 import { getMongoClient, getMongoErrorDetails } from "./utils/mongodb";
 import { getSessionUsername } from "./utils/session";
-
-interface UserDocument extends Document {
-  _id?: string;
-  username?: string;
-  careerSessions?: unknown;
-}
+import {
+  clearCareerHistory,
+  deleteCareerSession,
+  getCareerHistory,
+  getCareerProfileCacheKey,
+  saveCareerHistory,
+  type CareerSessionsContext,
+  type UserDocument,
+} from "./career-sessions/helpers";
 
 function jsonResponse(
   statusCode: number,
@@ -58,35 +55,6 @@ function isAnalysisScores(value: unknown): value is AnalysisScores {
   );
 }
 
-function getSessions(user: UserDocument): CareerSession[] {
-  return Array.isArray(user.careerSessions)
-    ? user.careerSessions.filter(isCareerSession).map(sanitizeCareerSession)
-    : [];
-}
-
-function sortNewestFirst(sessions: CareerSession[]): CareerSession[] {
-  return [...sessions].sort(
-    (first, second) =>
-      Date.parse(second.analyzedAt) - Date.parse(first.analyzedAt),
-  );
-}
-
-function summarizeCareer(sessions: CareerSession[]): CareerSummary {
-  const sorted = sortNewestFirst(sessions);
-  const latestFormScore = sorted[0]?.overallFormScore ?? null;
-  const previousFormScore = sorted[1]?.overallFormScore ?? null;
-  return {
-    latestFormScore,
-    previousFormScore,
-    overallChange:
-      latestFormScore !== null && previousFormScore !== null
-        ? latestFormScore - previousFormScore
-        : null,
-    totalSessions: sorted.length,
-    updatedAt: new Date().toISOString(),
-  };
-}
-
 export const handler: Handler = async (event) => {
   if (
     event.httpMethod !== "GET" &&
@@ -122,27 +90,16 @@ export const handler: Handler = async (event) => {
     const identityFilter: Filter<UserDocument> = {
       $or: [{ _id: `auth0:${identity}` }, { username: identity }],
     };
-    const profileCacheKey = `${CAREER_SESSIONS_STORAGE_KEY}:${encodeURIComponent(identity)}`;
+    const profileCacheKey = getCareerProfileCacheKey(identity);
+    const context: CareerSessionsContext = {
+      users,
+      identityFilter,
+      profileCacheKey,
+    };
 
     if (event.httpMethod === "GET") {
-      const user = await users.findOne(identityFilter, {
-        projection: { careerSessions: 1, careerSummary: 1 },
-      });
-      if (!user) {
-        return jsonResponse(404, { error: "Your user profile could not be found." });
-      }
-
-      const sessions = sortNewestFirst(getSessions(user));
-      const summary = summarizeCareer(sessions);
-      await users.updateOne(identityFilter, {
-        $set: { careerSessions: sessions, careerSummary: summary },
-        $unset: { careerConsistency: "" },
-      });
-      return jsonResponse(200, {
-        sessions,
-        summary,
-        profileCacheKey,
-      });
+      const response = await getCareerHistory(context);
+      return jsonResponse(response.statusCode, response.body);
     }
 
     if (event.httpMethod === "DELETE") {
@@ -165,27 +122,8 @@ export const handler: Handler = async (event) => {
       }
 
       if ("clearCareer" in requestBody && requestBody.clearCareer === true) {
-        const sessions: CareerSession[] = [];
-        const summary = summarizeCareer(sessions);
-        const clearResult = await users.updateOne(identityFilter, {
-          $set: {
-            careerSessions: sessions,
-            careerSummary: summary,
-          },
-          $unset: { careerConsistency: "" },
-        });
-
-        if (clearResult.matchedCount === 0) {
-          return jsonResponse(404, {
-            error: "Your user profile could not be found.",
-          });
-        }
-
-        return jsonResponse(200, {
-          sessions,
-          summary,
-          profileCacheKey,
-        });
+        const response = await clearCareerHistory(context);
+        return jsonResponse(response.statusCode, response.body);
       }
 
       if (
@@ -199,68 +137,11 @@ export const handler: Handler = async (event) => {
         });
       }
 
-      const deleteResult = await users.updateOne(
-        {
-          ...identityFilter,
-          "careerSessions.id": requestBody.sessionId,
-        },
-        [
-          {
-            $set: {
-              careerSessions: {
-                $filter: {
-                  input: {
-                    $cond: [
-                      { $isArray: "$careerSessions" },
-                      "$careerSessions",
-                      [],
-                    ],
-                  },
-                  as: "session",
-                  cond: {
-                    $ne: [
-                      "$$session.id",
-                      { $literal: requestBody.sessionId },
-                    ],
-                  },
-                },
-              },
-            },
-          },
-        ],
+      const response = await deleteCareerSession(
+        context,
+        requestBody.sessionId,
       );
-
-      if (deleteResult.matchedCount === 0) {
-        const user = await users.findOne(identityFilter, {
-          projection: { _id: 1 },
-        });
-        if (!user) {
-          return jsonResponse(404, {
-            error: "Your user profile could not be found.",
-          });
-        }
-        return jsonResponse(404, { error: "Analysis session was not found." });
-      }
-
-      const updatedUser = await users.findOne(identityFilter, {
-        projection: { careerSessions: 1 },
-      });
-      if (!updatedUser) {
-        throw new Error("User profile disappeared after deleting a career session.");
-      }
-
-      const sessions = sortNewestFirst(getSessions(updatedUser));
-      const summary = summarizeCareer(sessions);
-      await users.updateOne(identityFilter, {
-        $set: { careerSessions: sessions, careerSummary: summary },
-        $unset: { careerConsistency: "" },
-      });
-
-      return jsonResponse(200, {
-        sessions,
-        summary,
-        profileCacheKey,
-      });
+      return jsonResponse(response.statusCode, response.body);
     }
 
     if (!event.body) {
@@ -288,83 +169,12 @@ export const handler: Handler = async (event) => {
       return jsonResponse(400, { error: "Analysis results are invalid." });
     }
 
-    const session = createCareerSession(
+    const response = await saveCareerHistory(
+      context,
       requestBody.analysisId,
       requestBody.scores,
     );
-    if (!session) {
-      return jsonResponse(422, {
-        error: "No valid form measurements were available to save.",
-      });
-    }
-
-    const updateResult = await users.updateOne(
-      {
-        ...identityFilter,
-        "careerSessions.analysisId": { $ne: session.analysisId },
-      },
-      [
-        {
-          $set: {
-            careerSessions: {
-              $concatArrays: [
-                {
-                  $cond: [
-                    { $isArray: "$careerSessions" },
-                    "$careerSessions",
-                    [],
-                  ],
-                },
-                [{ $literal: session }],
-              ],
-            },
-          },
-        },
-      ],
-    );
-
-    if (updateResult.matchedCount === 0) {
-      const user = await users.findOne(identityFilter, {
-        projection: { careerSessions: 1 },
-      });
-      if (!user) {
-        return jsonResponse(404, { error: "Your user profile could not be found." });
-      }
-
-      const existingSession = getSessions(user).find(
-        (saved) => saved.analysisId === session.analysisId,
-      );
-      if (existingSession) {
-        return jsonResponse(200, {
-          session: existingSession,
-          profileCacheKey,
-          duplicate: true,
-        });
-      }
-
-      throw new Error("Career session could not be added to the user profile.");
-    }
-
-    const updatedUser = await users.findOne(identityFilter, {
-      projection: { careerSessions: 1 },
-    });
-    if (!updatedUser) {
-      throw new Error("User profile disappeared after saving a career session.");
-    }
-
-    const sessions = getSessions(updatedUser);
-    const summary = summarizeCareer(sessions);
-    await users.updateOne(identityFilter, {
-      $set: { careerSessions: sessions, careerSummary: summary },
-      $unset: { careerConsistency: "" },
-    });
-
-    return jsonResponse(201, {
-      session,
-      summary,
-      profileCacheKey,
-      duplicate: false,
-    });
+    return jsonResponse(response.statusCode, response.body);
   } catch (error) {
     console.error("Career sessions request failed:", getMongoErrorDetails(error));
     return jsonResponse(503, {

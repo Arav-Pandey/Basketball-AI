@@ -9,9 +9,17 @@ export type curry = {
 };
 
 export type prevMeasurements = {
+  overallScore: number | null;
   ankleDistanceScore: number | null;
   kneeDistanceScore: number | null;
   flareScore: number | null;
   kneeFlareScore: number | null;
   kneeBendScore: number | null;
+};
+
+export type PosePoint = {
+  x: number;
+  y: number;
+  z: number;
+  visibility: number;
 };

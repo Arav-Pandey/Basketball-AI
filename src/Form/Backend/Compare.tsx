@@ -7,6 +7,7 @@ type CompareOverlayProps = CompareProps & {
 
 interface CompareProps {
   prevMeasurements: prevMeasurements;
+  overallScore: number | null;
   ankleDistanceScore: number | null;
   kneeDistanceScore: number | null;
   flareScore: number | null;
@@ -16,6 +17,7 @@ interface CompareProps {
 
 export default function Compare({
   prevMeasurements,
+  overallScore,
   ankleDistanceScore,
   kneeDistanceScore,
   flareScore,
@@ -24,6 +26,11 @@ export default function Compare({
   onClose,
 }: CompareOverlayProps) {
   const measurements = [
+    {
+      name: "Overall Score",
+      previous: prevMeasurements.overallScore,
+      current: overallScore,
+    },
     {
       name: "Ankle Distance",
       previous: prevMeasurements.ankleDistanceScore,

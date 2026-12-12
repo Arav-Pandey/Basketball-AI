@@ -1,9 +1,10 @@
 import {
   YOLO_INPUT_HEIGHT,
   YOLO_INPUT_WIDTH,
-  type PosePoint,
-} from "../../yolo26Pose";
-import { minVisibility } from "./poseVisibility";
+} from "./yolo26Pose";
+import type { PosePoint } from "../types";
+
+export const minVisibility = 0.6;
 
 const poseConnections: [number, number][] = [
   [11, 12],
@@ -103,7 +104,9 @@ export function drawPoseFrame(
     11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28,
   ]);
   normalizedLandmarks.forEach((landmark, index) => {
-    if (!visibleIndices.has(index)) return;
+    if (!visibleIndices.has(index) || landmark.visibility < minVisibility) {
+      return;
+    }
     ctx.beginPath();
     ctx.arc(
       offsetX + landmark.x * width,

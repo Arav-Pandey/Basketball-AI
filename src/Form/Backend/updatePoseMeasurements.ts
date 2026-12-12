@@ -1,4 +1,3 @@
-import type { PosePoint } from "../../yolo26Pose";
 import {
   calculateAngle,
   calculateDistance,
@@ -7,8 +6,9 @@ import {
   emptyMeasurements,
 } from "./calculations";
 import { getKneeFlareFeedback } from "./feedbackFunctions";
-import type { DetectProps } from "./detectTypes";
-import { minVisibility } from "./poseVisibility";
+import type { DetectProps } from "./detect";
+import { minVisibility } from "./drawPoseFrame";
+import type { PosePoint } from "../types";
 
 export function updatePoseMeasurements(
   props: DetectProps,
@@ -33,8 +33,7 @@ export function updatePoseMeasurements(
     return false;
   }
 
-  const shoulder =
-    dominantHand === "right" ? landmarks[12] : landmarks[11];
+  const shoulder = dominantHand === "right" ? landmarks[12] : landmarks[11];
   const rightShoulder = landmarks[12];
   const leftShoulder = landmarks[11];
   const elbow = dominantHand === "right" ? landmarks[14] : landmarks[13];
@@ -108,6 +107,7 @@ export function updatePoseMeasurements(
 
   if (bendVisible) {
     kneeAngle = calculateAngle(hip, knee, ankle, aspectRatio);
+    measurements.kneeAngle = kneeAngle;
     lowestKneeAngleRef.current = Math.min(
       lowestKneeAngleRef.current,
       kneeAngle,
@@ -115,7 +115,10 @@ export function updatePoseMeasurements(
   }
 
   if (anklesVisible) {
-    measurements.feetDistance = calculateHorizontalDistance(rightAnkle, leftAnkle);
+    measurements.feetDistance = calculateHorizontalDistance(
+      rightAnkle,
+      leftAnkle,
+    );
   }
   if (kneesVisible) {
     measurements.kneeDistance = calculateDistance(
@@ -156,12 +159,13 @@ export function updatePoseMeasurements(
     kneesVisible &&
     hipsVisible
   ) {
-    measurements.flareDistance = calculateHorizontalDistance(elbow, shoulder);
+    measurements.flareDistance = elbow.x - shoulder.x;
     topFramesRef.current.push({
       wristY: wrist.y,
       flare: measurements.flareDistance,
       shoulderDistance: measurements.shoulderDistance ?? 0,
       feetDistance: measurements.feetDistance ?? 0,
+      hipDistance: calculateHorizontalDistance(rightHip, leftHip),
     });
   }
 

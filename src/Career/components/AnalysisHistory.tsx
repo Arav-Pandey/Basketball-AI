@@ -1,11 +1,11 @@
 import { History, Minus } from "lucide-react";
-import type { CareerSession } from "../careerSessions";
 import {
   formatDate,
   formatScore,
   scoreColor,
-} from "../careerFormatters";
-import { ScoreValue } from "./CareerValueComponents";
+  type CareerSession,
+} from "../careerSessions";
+import { ScoreValue } from "./CareerSummaryPanel";
 
 export default function AnalysisHistory({
   sessions,

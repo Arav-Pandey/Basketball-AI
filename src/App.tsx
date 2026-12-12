@@ -17,15 +17,15 @@ import "./App.css";
 import Form from "./Form/Backend/Form.tsx";
 import Home from "./Home.tsx";
 import FormHome from "./Form/Frontend/FormHome.tsx";
-import BackgroundLayout from "./BackgroundLayout.tsx";
 import FormLive from "./FormLive/FormLive.tsx";
 import Login from "./Authentication/Login.tsx";
 import Register from "./Authentication/Register.tsx";
 import Demo from "./Demo.tsx";
-import SectionPageRoute from "./Citations/SectionPageRoute.tsx";
+import { SectionPageRoute } from "./Citations/SectionPage";
 import Career from "./Career/Career.tsx";
 import { createAnalysisId } from "./Career/careerSessions";
 import Topbar from "./Topbar.tsx";
+import EditVideo from "./EditVideo/EditVideo.tsx";
 
 type AuthStatus =
   | "checking"
@@ -105,6 +105,7 @@ export default function App() {
   const navigate = useNavigate();
 
   const [videoURL, setVideoURL] = useState<string>("");
+  const [recentVideoId, setRecentVideoId] = useState<string | null>(null);
   const [analysisId, setAnalysisId] = useState(createAnalysisId);
 
   const videoURLRef = useRef(videoURL);
@@ -146,7 +147,14 @@ export default function App() {
   }, []);
 
   return (
-    <BackgroundLayout>
+    <div
+      className="min-h-screen"
+      style={{
+        backgroundImage:
+          "radial-gradient(circle at top right, rgba(255, 159, 67, 0.18), transparent 30%), radial-gradient(circle at bottom left, rgba(255, 99, 71, 0.12), transparent 35%), linear-gradient(to bottom right, #0f172a, #020617)",
+        backgroundAttachment: "fixed",
+      }}
+    >
       <div>
         {!isAuthPage && (
           <Topbar
@@ -175,6 +183,7 @@ export default function App() {
                     <FormHome
                       setVideoURL={updateVideoURL}
                       videoURL={videoURL}
+                      setRecentVideoId={setRecentVideoId}
                     />
                   }
                 />
@@ -202,11 +211,21 @@ export default function App() {
                 <Route path="/sections/:id" element={<SectionPageRoute />} />
                 <Route path="/demo" element={<Demo />} />
                 <Route path="*" element={<Navigate to="/" replace />} />
+                <Route
+                  path="/edit"
+                  element={
+                    <EditVideo
+                      videoURL={videoURL}
+                      setVideoURL={updateVideoURL}
+                      recentVideoId={recentVideoId}
+                    />
+                  }
+                />
               </Routes>
             </AuthGate>
           </main>
         </div>
       </div>
-    </BackgroundLayout>
+    </div>
   );
 }

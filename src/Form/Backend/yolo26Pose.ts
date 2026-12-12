@@ -1,18 +1,14 @@
+import type { PosePoint } from "../types";
+
 const MODEL_URL =
   "https://huggingface.co/unileon-robotics/YOLO26-ONNX/resolve/main/yolo26s-pose.onnx";
+const MODEL_CACHE_NAME = "hoopcorrector-yolo26s-pose-v1";
 const RUNTIME_URL =
   "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/ort.all.min.js";
 const RUNTIME_BASE_URL =
   "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/";
 export const YOLO_INPUT_WIDTH = 640;
 export const YOLO_INPUT_HEIGHT = 480;
-
-export type PosePoint = {
-  x: number;
-  y: number;
-  z: number;
-  visibility: number;
-};
 
 type Tensor = { data: Float32Array; dims: readonly number[] };
 type InferenceSession = {
@@ -22,6 +18,7 @@ type InferenceSession = {
 };
 type ExecutionProvider = "wasm";
 type LoadedSession = {
+  runtime: Ort;
   session: InferenceSession;
   executionProvider: ExecutionProvider;
 };
@@ -29,7 +26,7 @@ type Ort = {
   Tensor: new (type: string, data: Float32Array, dims: number[]) => unknown;
   InferenceSession: {
     create: (
-      url: string,
+      model: string | ArrayBufferLike,
       options?: Record<string, unknown>,
     ) => Promise<InferenceSession>;
   };
@@ -42,6 +39,11 @@ export interface YoloInferenceTimings {
   preprocessingMs: number;
   inferenceMs: number;
 }
+
+export type YoloDownloadResource = "runtime" | "model";
+export type YoloDownloadStatusChange = (
+  resource: YoloDownloadResource | null,
+) => void;
 
 export const COCO_KEYPOINT_NAMES = [
   "Nose",
@@ -72,7 +74,9 @@ export interface YoloCocoKeypoint {
 
 let sessionPromise: Promise<LoadedSession> | null = null;
 
-function loadRuntime(): Promise<Ort> {
+function loadRuntime(
+  onDownloadStatusChange?: YoloDownloadStatusChange,
+): Promise<Ort> {
   const existing = (window as Window & { ort?: Ort }).ort;
   if (existing) return Promise.resolve(existing);
 
@@ -80,6 +84,7 @@ function loadRuntime(): Promise<Ort> {
     const script = document.createElement("script");
     script.src = RUNTIME_URL;
     script.async = true;
+    onDownloadStatusChange?.("runtime");
     script.onload = () => {
       const runtime = (window as Window & { ort?: Ort }).ort;
       if (runtime) {
@@ -94,18 +99,56 @@ function loadRuntime(): Promise<Ort> {
   });
 }
 
-async function getSession(): Promise<LoadedSession> {
+async function loadModelBytes(
+  onDownloadStatusChange?: YoloDownloadStatusChange,
+): Promise<ArrayBuffer> {
+  let modelCache: Cache | null = null;
+
+  if (typeof caches !== "undefined") {
+    try {
+      modelCache = await caches.open(MODEL_CACHE_NAME);
+      const cachedResponse = await modelCache.match(MODEL_URL);
+      if (cachedResponse) return await cachedResponse.arrayBuffer();
+    } catch (error) {
+      console.warn("Unable to read the cached YOLO26s-Pose model.", error);
+    }
+  }
+
+  onDownloadStatusChange?.("model");
+  const response = await fetch(MODEL_URL);
+  if (!response.ok) {
+    throw new Error(`Unable to download YOLO26s-Pose (${response.status}).`);
+  }
+
+  if (modelCache) {
+    try {
+      await modelCache.put(MODEL_URL, response.clone());
+    } catch (error) {
+      console.warn("Unable to cache the YOLO26s-Pose model.", error);
+    }
+  }
+
+  return response.arrayBuffer();
+}
+
+async function getSession(
+  onDownloadStatusChange?: YoloDownloadStatusChange,
+): Promise<LoadedSession> {
   if (!sessionPromise) {
-    sessionPromise = loadRuntime().then(async (ort) => {
+    sessionPromise = loadRuntime(onDownloadStatusChange).then(async (ort) => {
+      onDownloadStatusChange?.(null);
       ort.env.wasm.wasmPaths = RUNTIME_BASE_URL;
-      const session = await ort.InferenceSession.create(MODEL_URL, {
+      const modelBytes = await loadModelBytes(onDownloadStatusChange);
+      onDownloadStatusChange?.(null);
+      const session = await ort.InferenceSession.create(modelBytes, {
         executionProviders: ["wasm"],
       });
       console.info("YOLO26s-Pose is using WASM.");
-      return { session, executionProvider: "wasm" };
+      return { runtime: ort, session, executionProvider: "wasm" };
     });
 
     sessionPromise = sessionPromise.catch((error: unknown) => {
+      onDownloadStatusChange?.(null);
       sessionPromise = null;
       throw error;
     });
@@ -162,10 +205,12 @@ async function runYolo(
   sourceWidth: number,
   sourceHeight: number,
   onTimings?: (timings: YoloInferenceTimings) => void,
+  onDownloadStatusChange?: YoloDownloadStatusChange,
 ): Promise<Tensor> {
   const sessionLoadStarted = performance.now();
-  const ort = await loadRuntime();
-  const { session, executionProvider } = await getSession();
+  const { runtime: ort, session, executionProvider } = await getSession(
+    onDownloadStatusChange,
+  );
   const sessionLoadMs = performance.now() - sessionLoadStarted;
 
   const preprocessingStarted = performance.now();
@@ -243,12 +288,14 @@ function bestPose(output: Tensor): PosePoint[] | null {
 export async function detectYolo26Pose(
   video: HTMLVideoElement,
   onTimings?: (timings: YoloInferenceTimings) => void,
+  onDownloadStatusChange?: YoloDownloadStatusChange,
 ): Promise<PosePoint[] | null> {
   const output = await runYolo(
     video,
     video.videoWidth,
     video.videoHeight,
     onTimings,
+    onDownloadStatusChange,
   );
   return bestPose(output);
 }

@@ -10,15 +10,13 @@ import {
   getFeetDistanceFeedback,
   getKneeDistanceFeedback,
   getSimilarityFeedback,
-} from "./feedbackFunctions";
-import {
   scoreBendAngle,
   scoreElbowFlare,
   scoreFeetDistance,
   scoreKneeDistance,
   scoreKneeFlare,
-} from "./scoringFunctions";
-import type { DetectProps } from "./detectTypes";
+} from "./feedbackFunctions";
+import type { DetectProps } from "./detect";
 
 const curryBaseline = {
   flare: 0.02,
@@ -84,15 +82,15 @@ export function finalizePoseAnalysis(props: DetectProps) {
   setBendScore(bendScore);
 
   let feetDistanceScore: number | null = null;
-  if (best.feetDistance !== 0 && best.shoulderDistance) {
+  if (best.feetDistance !== 0 && best.hipDistance > 0) {
     feetDistanceScore = scoreFeetDistance(
       best.feetDistance,
-      best.shoulderDistance,
+      best.hipDistance,
     );
     setFeetFeedback(
       getFeetDistanceFeedback(
         best.feetDistance,
-        best.shoulderDistance,
+        best.hipDistance,
       ),
     );
   }
@@ -106,11 +104,13 @@ export function finalizePoseAnalysis(props: DetectProps) {
     kneeDistanceScore = scoreKneeDistance(
       kneeMeasurements.kneeDistance,
       kneeMeasurements.hipDistance,
+      kneeMeasurements.kneeAngle,
     );
     setKneeFeedback(
       getKneeDistanceFeedback(
         kneeMeasurements.kneeDistance,
         kneeMeasurements.hipDistance,
+        kneeMeasurements.kneeAngle,
       ),
     );
   }

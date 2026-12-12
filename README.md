@@ -17,8 +17,8 @@ Record or upload a jump shot. Detect your form. Improve every shot.
 
 <div align="center">
 
-| 🎥 Capture | 🧠 Analyze | 📊 Improve | 🏆 Track |
-|:---:|:---:|:---:|:---:|
+|    🎥 Capture    |    🧠 Analyze    |     📊 Improve      |        🏆 Track        |
+| :--------------: | :--------------: | :-----------------: | :--------------------: |
 | Record or upload | Detect body pose | Receive form scores | Review career progress |
 
 </div>
@@ -38,8 +38,12 @@ Basketball AI uses computer vision to evaluate basketball shooting form directly
 
 Users can continue as a guest or sign in to save analysis history. The Career page tracks progress over time and uses MongoDB for signed-in profiles.
 
-> [!IMPORTANT]
-> Basketball AI is an educational training tool, not a medical or professional coaching system.
+<div style="border-left: 4px solid #f59e0b; background-color: rgba(245, 158, 11, 0.1); padding: 12px 16px; border-radius: 4px; margin: 16px 0;">
+  <strong style="color: #f59e0b;">⚠️ IMPORTANT:</strong>
+  <p style="margin: 4px 0 0 0; color: inherit;">
+    Basketball AI is an educational training tool, not a medical or professional coaching system.
+  </p>
+</div>
 
 ## ✨ What You Can Do
 
@@ -66,39 +70,40 @@ Users can continue as a guest or sign in to save analysis history. The Career pa
 7. **Display feedback** and save completed analyses for signed-in users.
 
 The analysis uses median and averaged frame measurements to reduce the impact of an incorrectly detected landmark.
+The browser caches the YOLO pose model locally after its first download, so later visits in the same browser can reuse it. Clearing site data or browser storage eviction may remove the cache; each new video still needs to be analyzed.
 
 ## 🗺️ Main Pages
 
-| Page | Route | Description |
-| --- | --- | --- |
-| Sign in | `/` | Auth0 sign-in or guest access |
-| Home | `/home` | App introduction and navigation |
-| Shot Workspace | `/form-home` | Record or upload a shot |
-| Shot Analysis | `/form` | Pose overlay and detailed feedback |
-| Live Analysis | `/form-live` | Real-time camera-based form analysis |
-| Career | `/career` | Saved progress and session history |
-| Instructions | `/demo` | App overview and metric sources |
-| Metric Guides | `/sections/:id` | Details about one form metric |
+| Page           | Route           | Description                          |
+| -------------- | --------------- | ------------------------------------ |
+| Sign in        | `/`             | Auth0 sign-in or guest access        |
+| Home           | `/home`         | App introduction and navigation      |
+| Shot Workspace | `/form-home`    | Record or upload a shot              |
+| Shot Analysis  | `/form`         | Pose overlay and detailed feedback   |
+| Live Analysis  | `/form-live`    | Real-time camera-based form analysis |
+| Career         | `/career`       | Saved progress and session history   |
+| Instructions   | `/demo`         | App overview and metric sources      |
+| Metric Guides  | `/sections/:id` | Details about one form metric        |
 
 ## 📊 Form Metrics
 
-| Metric | What is checked |
-| --- | --- |
-| Feet Distance | Foot spacing and stance balance |
-| Elbow Alignment | Whether the shooting elbow stays near the body |
-| Knee Bend | Hip-knee-ankle angle |
-| Knee Distance | Knee spacing and alignment |
-| Knee Flare | Whether the knees move away from a stable position |
-| Knee Direction | Whether the knees face the target |
-| Curry Comparison | Elbow flare and knee angle similarity |
+| Metric           | What is checked                                    |
+| ---------------- | -------------------------------------------------- |
+| Feet Distance    | Foot spacing and stance balance                    |
+| Elbow Alignment  | Whether the shooting elbow stays near the body     |
+| Knee Bend        | Hip-knee-ankle angle                               |
+| Knee Distance    | Knee spacing and alignment                         |
+| Knee Flare       | Whether the knees move away from a stable position |
+| Knee Direction   | Whether the knees face the target                  |
+| Curry Comparison | Elbow flare and knee angle similarity              |
 
 <br>
 
 <div align="center">
 
-| Excellent | Above Average | Mediocre | Poor |
-|:---:|:---:|:---:|:---:|
-| 🟢 **85-100** | 🟡 **65-84** | 🟠 **41-64** | 🔴 **0-40** |
+|   Excellent   | Above Average |   Mediocre   |    Poor     |
+| :-----------: | :-----------: | :----------: | :---------: |
+| 🟢 **85-100** | 🟡 **65-84**  | 🟠 **41-64** | 🔴 **0-40** |
 
 </div>
 
@@ -116,91 +121,6 @@ The analysis uses median and averaged frame measurements to reduce the impact of
 - Auth0
 - MongoDB
 - Browser Camera and MediaRecorder APIs
-
-## 📁 Project Structure
-
-```text
-src/
-  App.tsx                 Routing and authentication
-  Home.tsx                Main landing page
-  Authentication/         Auth0 login and registration UI
-  Career/                 Career history and progress charts
-  Citations/              Educational metric guides
-  Form/
-    Backend/              Calculations, pose processing, and scoring
-    Frontend/             Upload, recording, video, and feedback UI
-  FormLive/               Real-time MediaPipe analysis
-  utils/                  Shared hooks and local storage
-  yolo26Pose.ts           YOLO model loading and inference
-
-netlify/functions/        Auth, career storage, and pose proxy functions
-public/                   Public images and static assets
-```
-
-## 🚀 Getting Started
-
-### ✅ Requirements
-
-- Node.js 20 or newer
-- npm
-- Modern browser with camera support
-- Netlify CLI for authentication and career features
-
-### 📦 Install
-
-```powershell
-git clone https://github.com/Arav-Pandey/HoopCorrector.git
-cd HoopCorrector
-npm install
-```
-
-## 🔐 Environment Setup
-
-Create a root `.env` file for Netlify development:
-
-```dotenv
-AUTH0_DOMAIN=your-tenant.auth0.com
-AUTH0_CLIENT_ID=your-client-id
-AUTH0_CLIENT_SECRET=your-client-secret
-AUTH0_CALLBACK_URL=http://localhost:8888/.netlify/functions/auth0-callback
-AUTH_SECRET=generate-a-long-random-secret
-MONGODB_URI=your-mongodb-connection-string
-MONGODB_DB=BasketballAI
-```
-
-Generate a session secret with:
-
-```powershell
-node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"
-```
-
-Optional hosted-YOLO variables:
-
-```dotenv
-YOLO26M_POSE_ENDPOINT=https://your-pose-service.example/analyze
-YOLO26M_POSE_API_KEY=your-server-only-api-key
-```
-
-> [!CAUTION]
-> Never commit `.env` or add these secrets to `VITE_` variables. The default recorded-video analysis loads YOLO directly in the browser.
-
-## ▶️ Run Locally
-
-For the complete app, including authentication and career history:
-
-```powershell
-npx netlify dev
-```
-
-Open <http://localhost:8888>.
-
-For frontend-only development:
-
-```powershell
-npm run dev
-```
-
-Vite normally serves this on <http://localhost:5173>. Auth and career routes require Netlify Dev.
 
 ## 🏀 Using the App
 
@@ -221,69 +141,6 @@ Vite normally serves this on <http://localhost:5173>. Auth and career routes req
 - Keep the camera stable
 - Use an uninterrupted setup-to-release recording
 
-## 🔑 Auth0 Setup
-
-Create a regular web application in Auth0, then register:
-
-- Local callback: `http://localhost:8888/.netlify/functions/auth0-callback`
-- Production callback: `https://YOUR-SITE.netlify.app/.netlify/functions/auth0-callback`
-- Local web origin and logout URL: `http://localhost:8888`
-- Production web origin and logout URL: `https://YOUR-SITE.netlify.app`
-
-Set the Auth0 and session variables locally and in Netlify's production environment settings.
-
-## 💾 MongoDB and Career History
-
-Career history is available only to signed-in users. Netlify Functions verify the app session cookie, then store career sessions in MongoDB.
-
-The browser also caches profile history in `localStorage`. Guest analysis is never saved to a career profile.
-
-For MongoDB Atlas:
-
-- Configure database and network access
-- Use a least-privilege database user
-- Store `MONGODB_URI` only on the server
-- Redeploy after environment changes
-
-## ☁️ Deploy to Netlify
-
-The repository is configured with:
-
-- Build command: `npm run build`
-- Publish directory: `dist`
-- Functions directory: `netlify/functions`
-- SPA fallback for React Router
-
-Deploy:
-
-```powershell
-npx netlify deploy --build
-npx netlify deploy --build --prod
-```
-
-Add all required environment variables in Netlify, then update the Auth0 URLs to match the production domain.
-
-## 🧪 Build and Quality Checks
-
-```powershell
-npm run lint
-npm run build
-npm run preview
-```
-
-There is no automated test runner configured in `package.json`.
-
-## 🩺 Troubleshooting
-
-| Problem | Check |
-| --- | --- |
-| Camera unavailable | Allow browser camera access and use localhost or HTTPS |
-| Keypoints not visible | Improve lighting and show the full body directly in frame |
-| Auth fails locally | Use `npx netlify dev` and match Auth0 callback URLs exactly |
-| Career history fails | Verify `AUTH_SECRET`, MongoDB credentials, and network access |
-| Pose analysis fails | Check network access to Hugging Face/jsDelivr and refresh the page |
-| Video codec unsupported | Try MP4/H.264 or WebM |
-
 ## 🔒 Privacy
 
 - Videos are processed locally for the default recorded-video analysis.
@@ -291,7 +148,6 @@ There is no automated test runner configured in `package.json`.
 - MongoDB stores signed-in career history.
 - Auth secrets and database credentials stay on the server.
 - Guest mode does not save career data.
-- Never commit `.env`, API keys, passwords, or database credentials.
 
 ## ⚠️ Limitations
 

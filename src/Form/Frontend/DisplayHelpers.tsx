@@ -1,5 +1,6 @@
 import type { NavigateFunction } from "react-router-dom";
 import type { prevMeasurements } from "../types";
+import type { YoloDownloadResource } from "../Backend/yolo26Pose";
 
 export interface DisplayProps {
   videoRef: React.RefObject<HTMLVideoElement | null>;
@@ -25,8 +26,14 @@ export interface DisplayProps {
   kneeDistanceScore: number | null;
   kneeFeedback: string | null;
   kneeFlareFeedback: string | null;
+  overallScore: number | null;
   isAnalyzing: boolean;
+  isAnalysisComplete: boolean;
+  onDismissError: () => void;
+  fastAnalysis: boolean;
+  onToggleFastAnalysis: () => void;
   analysisProgress: number;
+  downloadingResource: YoloDownloadResource | null;
   onCareerClick: () => void;
 }
 

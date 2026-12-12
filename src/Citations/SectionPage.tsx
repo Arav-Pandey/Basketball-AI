@@ -1,4 +1,6 @@
 import { useEffect } from "react";
+import { useParams } from "react-router-dom";
+import { sections } from "./Citations";
 
 interface Props {
   title: string;
@@ -85,5 +87,28 @@ export default function SectionPage({
         </div>
       </div>
     </div>
+  );
+}
+
+export function SectionPageRoute() {
+  const { id } = useParams();
+  const section = sections.find((entry) => entry.id === id);
+
+  if (!section) {
+    return (
+      <div className="py-12 text-center text-lg text-white">
+        Section not found.
+      </div>
+    );
+  }
+
+  return (
+    <SectionPage
+      title={section.title}
+      content={section.content}
+      summary={section.summary}
+      videoLink={section.videoLink}
+      videoDescription={section.videoDescription}
+    />
   );
 }

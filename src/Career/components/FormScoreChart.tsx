@@ -1,6 +1,9 @@
 import { ChartNoAxesColumnIncreasing } from "lucide-react";
-import type { CareerSession } from "../careerSessions";
-import { formatDate, formatScore } from "../careerFormatters";
+import {
+  formatDate,
+  formatScore,
+  type CareerSession,
+} from "../careerSessions";
 
 export default function FormScoreChart({
   sessions,

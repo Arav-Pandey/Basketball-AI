@@ -24,6 +24,8 @@ import {
   saveCareerSession,
 } from "../../Career/careerSessions";
 import type { CompletedAnalysis } from "../../Career/careerSessions";
+import type { YoloDownloadResource } from "./yolo26Pose";
+import { calculateOverallScore } from "./OverallScoreHeader";
 
 interface Props {
   videoURL: string;
@@ -70,11 +72,16 @@ export default function Form({
     "right" | "left" | "forward" | null
   >(null);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
+  const [isAnalysisComplete, setIsAnalysisComplete] = useState(false);
   const [analysisProgress, setAnalysisProgress] = useState(0);
+  const [downloadingResource, setDownloadingResource] =
+    useState<YoloDownloadResource | null>(null);
+  const [fastAnalysis, setFastAnalysis] = useState(false);
   const savingAnalysisIdsRef = useRef(new Set<string>());
 
   const onAnalysisComplete = useCallback(
     async ({ scores }: CompletedAnalysis) => {
+      setIsAnalysisComplete(true);
       if (sessionStorage.getItem("guestMode") === "true") return;
       if (savingAnalysisIdsRef.current.has(analysisId)) return;
       savingAnalysisIdsRef.current.add(analysisId);
@@ -168,6 +175,7 @@ export default function Form({
   } = usePoseDetection({
     videoURL,
     dominantHand,
+    fastAnalysis,
     videoRef,
     canvasRef,
     setErrorFeedback,
@@ -204,42 +212,72 @@ export default function Form({
     setSimilarityFeedback,
     setIsAnalyzing,
     setAnalysisProgress,
+    setDownloadingResource,
     onAnalysisComplete,
   });
 
-  if (!videoURL) return <NoVid setVideoURL={setVideoURL} />;
-
-  const rewatchFeedback = () => {
-    if (!videoRef.current) return;
-
+  const clearAnalysisResults = () => {
+    setIsAnalysisComplete(false);
     setFeetFeedback(null);
     setFlareFeedback(null);
     setBendFeedback(null);
     setKneeFeedback(null);
     setKneeFlareFeedback(null);
     setKneeDirectionFeedback(null);
+    setSimilarityFeedback(null);
     setErrorFeedback(null);
     setFlareScore(null);
     setKneeFlareScore(null);
     setBendScore(null);
     setFeetDistanceScore(null);
     setKneeDistanceScore(null);
+    setAnalysisProgress(0);
     topFramesRef.current = [];
     kneeFramesRef.current = [];
     latestMeasurementsRef.current = emptyMeasurements();
     similarityRef.current = null;
     lowestKneeAngleRef.current = Infinity;
-
     setKneeDirection(null);
     lastVideoTimeRef.current = -1;
+  };
+
+  if (!videoURL) return <NoVid setVideoURL={setVideoURL} />;
+
+  const rewatchFeedback = () => {
+    if (!videoRef.current) return;
+
+    clearAnalysisResults();
     void restartAnalysisRef.current().catch((error: unknown) => {
       console.error("Failed to restart pose analysis.", error);
       setErrorFeedback("⚠️ Unable to restart video analysis.");
     });
   };
 
+  const toggleFastAnalysis = () => {
+    clearAnalysisResults();
+    setFastAnalysis((current) => !current);
+  };
+
+  const calculatedOverallScore = calculateOverallScore({
+    bendScore,
+    flareScore,
+    kneeFlareScore,
+    feetDistanceScore,
+    kneeDistanceScore,
+  });
+  const overallScore =
+    bendScore !== null &&
+    flareScore !== null &&
+    kneeFlareScore !== null &&
+    feetDistanceScore !== null &&
+    kneeDistanceScore !== null &&
+    calculatedOverallScore !== null
+      ? Math.round(calculatedOverallScore)
+      : null;
+
   const retake = () => {
     const measurements: PrevMeasurements = {
+      overallScore,
       ankleDistanceScore: feetDistanceScore,
       kneeDistanceScore,
       flareScore,
@@ -250,6 +288,8 @@ export default function Form({
     setPrevMeasurements(measurements);
     savePreviousMeasurements(measurements, setErrorFeedback);
 
+    const sourceURL = videoURL.split("#", 1)[0];
+    if (sourceURL.startsWith("blob:")) URL.revokeObjectURL(sourceURL);
     setVideoURL("");
   };
 
@@ -280,8 +320,14 @@ export default function Form({
       kneeFeedback={kneeFeedback}
       kneeFlareFeedback={kneeFlareFeedback}
       kneeDirectionFeedback={kneeDirectionFeedback}
+      overallScore={overallScore}
       isAnalyzing={isAnalyzing}
+      isAnalysisComplete={isAnalysisComplete}
+      onDismissError={() => setErrorFeedback(null)}
+      fastAnalysis={fastAnalysis}
+      onToggleFastAnalysis={toggleFastAnalysis}
       analysisProgress={analysisProgress}
+      downloadingResource={downloadingResource}
       onCareerClick={onCareerClick}
     />
   );
