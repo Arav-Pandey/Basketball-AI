@@ -1,156 +1,159 @@
 # 🏀 Basketball AI
 
-<div align="center">
+**A basketball shooting-form analyzer that runs in your browser.**
 
-**AI-powered basketball shooting form analysis in your browser**
-
-Record or upload a jump shot. Detect your form. Improve every shot.
-
-[![React](https://img.shields.io/badge/React-19-61DAFB?style=for-the-badge&logo=react&logoColor=white)](https://react.dev/)
-[![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
-[![Vite](https://img.shields.io/badge/Vite-646CFF?style=for-the-badge&logo=vite&logoColor=white)](https://vite.dev/)
-[![Netlify](https://img.shields.io/badge/Netlify-00C7B7?style=for-the-badge&logo=netlify&logoColor=white)](https://netlify.com/)
-
-</div>
-
-<br>
+Basketball AI lets you record or upload a video of your jump shot and take a closer look at your shooting mechanics. It uses pose detection to track body landmarks, measure different parts of your form, and give you feedback on what could be improved.
 
 <div align="center">
 
-|    🎥 Capture    |    🧠 Analyze    |     📊 Improve      |        🏆 Track        |
-| :--------------: | :--------------: | :-----------------: | :--------------------: |
-| Record or upload | Detect body pose | Receive form scores | Review career progress |
+|       🎥 Capture        |      🧠 Analyze       |          📊 Review           |         🏆 Track          |
+| :---------------------: | :-------------------: | :--------------------------: | :-----------------------: |
+| Record or upload a shot | Detect body landmarks | Get form scores and feedback | Follow progress over time |
 
 </div>
 
 ---
 
-## Overview
+## What is Basketball AI?
 
-Basketball AI uses computer vision to evaluate basketball shooting form directly in the browser. The app detects body landmarks throughout a recorded or uploaded video, then calculates scores for:
+Getting a consistent jump shot takes practice, but it can be difficult to spot small problems in your own form. Basketball AI is designed to make those details easier to see.
 
-- Feet distance
+The app analyzes body landmarks throughout a video and uses their positions to evaluate several parts of a player's shooting form:
+
+- Foot spacing
 - Elbow alignment
 - Knee bend
 - Knee distance and flare
 - Knee direction
 - Similarity to a Stephen Curry reference shot
 
-Users can continue as a guest or sign in to save analysis history. The Career page tracks progress over time and uses MongoDB for signed-in profiles.
+You can use the app without an account, or sign in to save your analyses. Signed-in users also get access to the **Career** page, where they can look back at previous sessions and track their progress using MongoDB.
 
-<div style="border-left: 4px solid #f59e0b; background-color: rgba(245, 158, 11, 0.1); padding: 12px 16px; border-radius: 4px; margin: 16px 0;">
-  <strong style="color: #f59e0b;">⚠️ IMPORTANT:</strong>
-  <p style="margin: 4px 0 0 0; color: inherit;">
-    Basketball AI is an educational training tool, not a medical or professional coaching system.
-  </p>
-</div>
+> **Note:** Basketball AI is an educational training tool. Its measurements are estimates and should not be treated as professional coaching advice or medical evaluations.
 
-## ✨ What You Can Do
+## Features
 
-- Record a shot with your camera
-- Upload or drag-and-drop an MP4, MOV, WebM, M4V, AVI, or MKV video
-- Preview and replace a selected video
-- Analyze the shot with an AI-generated pose overlay
-- View overall and individual form scores
-- Pause and inspect the video at any point
-- Learn about each form metric through linked educational pages
-- Analyze a live camera feed
-- Save, review, delete, or clear career analysis history
+Here's what you can actually do with the app:
 
-## 🔄 How It Works
+- Record a shot directly with your camera.
+- Upload or drag and drop videos in MP4, MOV, WebM, M4V, AVI, or MKV format.
+- Preview a video before starting an analysis, or replace it with another one.
+- View an AI-generated skeleton overlay showing the detected body landmarks.
+- Check your overall form score and individual metric scores.
+- Pause the video and inspect specific moments.
+- Open educational guides to understand what each metric measures.
+- Analyze your form using a live camera feed.
+- Save, revisit, delete, or clear previous analyses from your Career page.
 
-1. **Select or record a shot** in the Shot Workspace.
-2. **Choose shooting hand**: left or right.
-3. **Detect the pose**:
-   - Recorded videos use YOLO26s-Pose with ONNX Runtime Web.
-   - Live analysis uses MediaPipe Pose Landmarker.
-4. **Measure the form** using distances and angles from the detected joints.
-5. **Calculate scores** for the different shooting mechanics.
-6. **Compare** elbow flare and knee angle with a Stephen Curry reference shot.
-7. **Display feedback** and save completed analyses for signed-in users.
+## How the analysis works
 
-The analysis uses median and averaged frame measurements to reduce the impact of an incorrectly detected landmark.
-The browser caches the YOLO pose model locally after its first download, so later visits in the same browser can reuse it. Clearing site data or browser storage eviction may remove the cache; each new video still needs to be analyzed.
+The analysis goes through a few steps:
 
-## 🗺️ Main Pages
+1. **Choose a video.** Record a new shot or upload an existing one in the Shot Workspace.
+2. **Choose your shooting hand.** Select left or right so the measurements can be evaluated accordingly.
+3. **Detect your body position.** The app uses different pose-detection models depending on the analysis:
+   - Uploaded and recorded videos use **YOLO26s-Pose** with ONNX Runtime Web.
+   - Live camera analysis uses **MediaPipe Pose Landmarker**.
+4. **Measure your mechanics.** The detected joints are used to calculate distances and angles related to your shooting form.
+5. **Calculate scores.** Measurements are converted into individual scores and an overall form score.
+6. **Compare with a reference.** Elbow flare and knee angle are compared against a Stephen Curry reference shot.
+7. **Review your results.** Feedback is displayed alongside the video. Signed-in users can also save the completed analysis.
 
-| Page           | Route           | Description                          |
-| -------------- | --------------- | ------------------------------------ |
-| Sign in        | `/`             | Auth0 sign-in or guest access        |
-| Home           | `/home`         | App introduction and navigation      |
-| Shot Workspace | `/form-home`    | Record or upload a shot              |
-| Shot Analysis  | `/form`         | Pose overlay and detailed feedback   |
-| Live Analysis  | `/form-live`    | Real-time camera-based form analysis |
-| Career         | `/career`       | Saved progress and session history   |
-| Instructions   | `/demo`         | App overview and metric sources      |
-| Metric Guides  | `/sections/:id` | Details about one form metric        |
+A single incorrectly detected joint can throw off a measurement, so the app uses median and averaged frame measurements to reduce the effect of detection errors.
 
-## 📊 Form Metrics
+The YOLO pose model is cached in your browser after its first download. This means later visits in the same browser can reuse the downloaded model. Clearing browser data or storage eviction can remove the cache. Each new video still needs its own analysis.
 
-| Metric           | What is checked                                    |
-| ---------------- | -------------------------------------------------- |
-| Feet Distance    | Foot spacing and stance balance                    |
-| Elbow Alignment  | Whether the shooting elbow stays near the body     |
-| Knee Bend        | Hip-knee-ankle angle                               |
-| Knee Distance    | Knee spacing and alignment                         |
-| Knee Flare       | Whether the knees move away from a stable position |
-| Knee Direction   | Whether the knees face the target                  |
-| Curry Comparison | Elbow flare and knee angle similarity              |
+## Pages and navigation
 
-<br>
+| Page           | Route           | What it's for                                           |
+| -------------- | --------------- | ------------------------------------------------------- |
+| Sign in        | `/`             | Log in with Auth0 or continue as a guest                |
+| Home           | `/home`         | Introduction to the app and navigation                  |
+| Shot Workspace | `/form-home`    | Record or upload a shot                                 |
+| Shot Analysis  | `/form`         | Watch the pose overlay and review feedback              |
+| Live Analysis  | `/form-live`    | Analyze shooting form through a live camera feed        |
+| Career         | `/career`       | View saved analyses and progress over time              |
+| Instructions   | `/demo`         | Learn how the app works and where its metrics come from |
+| Metric Guides  | `/sections/:id` | Get a closer explanation of an individual metric        |
+
+## What gets measured?
+
+Each metric looks at a different part of the shooting motion.
+
+| Metric           | What it looks at                                               |
+| ---------------- | -------------------------------------------------------------- |
+| Feet Distance    | Spacing between the feet and stance balance                    |
+| Elbow Alignment  | Whether the shooting elbow stays near the body                 |
+| Knee Bend        | The hip-knee-ankle angle                                       |
+| Knee Distance    | Spacing and alignment between the knees                        |
+| Knee Flare       | Whether the knees move away from a stable position             |
+| Knee Direction   | Whether the knees face toward the target                       |
+| Curry Comparison | Similarity in elbow flare and knee angle to the reference shot |
+
+### Understanding the scores
+
+Scores are grouped into four ranges:
 
 <div align="center">
 
 |   Excellent   | Above Average |   Mediocre   |    Poor     |
 | :-----------: | :-----------: | :----------: | :---------: |
-| 🟢 **85-100** | 🟡 **65-84**  | 🟠 **41-64** | 🔴 **0-40** |
+| 🟢 **85–100** | 🟡 **65–84**  | 🟠 **41–64** | 🔴 **0–40** |
 
 </div>
 
-<br>
+## Technology
 
-## 🛠️ Technology
+The project uses a mix of frontend tools, computer vision models, and backend services.
 
-- React 19 and TypeScript
-- Vite
-- React Router
-- Tailwind CSS
-- YOLO26s-Pose and ONNX Runtime Web
-- MediaPipe Pose Landmarker
-- Netlify Functions
-- Auth0
-- MongoDB
-- Browser Camera and MediaRecorder APIs
+- **React 19** and **TypeScript** – Main application and UI
+- **Vite** – Development and build tooling
+- **React Router** – Page navigation
+- **Tailwind CSS** – Styling
+- **YOLO26s-Pose** and **ONNX Runtime Web** – Pose detection for uploaded videos
+- **MediaPipe Pose Landmarker** – Live pose detection
+- **Netlify Functions** – Server-side functions
+- **Auth0** – User authentication
+- **MongoDB** – Saved career and analysis history
+- **Camera and MediaRecorder APIs** – Recording video directly in the browser
 
-## 🏀 Using the App
+## Getting started
 
-1. Sign in or continue as a guest.
+Using the app is pretty straightforward:
+
+1. Sign in or select **Continue as a guest**.
 2. Open **Get Started**.
-3. Record or upload a jump-shot video.
-4. Preview the video and select **Use This Video**.
-5. Choose the shooting hand.
-6. Wait for pose analysis to finish.
-7. Review the scores and feedback.
-8. Use the linked metric guides to learn how to improve.
+3. Record a jump shot or upload a video.
+4. Preview it and select **Use This Video**.
+5. Choose your shooting hand.
+6. Let the pose analysis finish.
+7. Review your scores, skeleton overlay, and feedback.
+8. Use the metric guides to learn more about your results.
 
-### 🎯 For the best results
+### Getting better analysis results
 
-- Use a full-body, front-facing view
-- Keep the shoulders, elbows, wrists, hips, knees, and ankles visible
-- Use bright, even lighting
-- Keep the camera stable
-- Use an uninterrupted setup-to-release recording
+Pose detection depends heavily on video quality and how much of the player is visible. For more reliable results:
 
-## 🔒 Privacy
+- Record from a full-body, front-facing view.
+- Keep your shoulders, elbows, wrists, hips, knees, and ankles visible.
+- Use bright, even lighting.
+- Keep the camera steady.
+- Record continuously from the setup through the release of the shot.
 
-- Videos are processed locally for the default recorded-video analysis.
-- Auth0 manages account authentication.
-- MongoDB stores signed-in career history.
-- Auth secrets and database credentials stay on the server.
-- Guest mode does not save career data.
+## Privacy
 
-## ⚠️ Limitations
+A few things worth knowing about how your data is handled:
 
-Pose measurements can be affected by camera angle, clothing, lighting, motion blur, and video quality. Professional comparisons are educational estimates, not validated medical or coaching diagnoses.
+- Uploaded-video analysis runs locally in your browser by default.
+- Auth0 handles account authentication.
+- MongoDB stores career history for signed-in users.
+- Authentication secrets and database credentials are kept on the server.
+- Guest sessions do not save career data.
 
-All third-party coaching media remains the property of its respective creators and publishers.
+## Limitations
+
+Pose detection isn't perfect. Camera angle, loose clothing, poor lighting, motion blur, and video quality can all affect where a model detects joints. This can lead to inaccurate measurements or scores, even when the player's actual form hasn't changed.
+
+The Curry comparison and other form scores are estimates for educational purposes. They are not medically validated measurements or a replacement for feedback from a qualified basketball coach.
+
+Any third-party coaching videos or other media used for comparison remain the property of their respective creators and publishers.
