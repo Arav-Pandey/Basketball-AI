@@ -53,7 +53,7 @@ export default function NoVid({ setVideoURL, setVideoFile }: Props) {
             onClick={() => navigate("/form-home")}
             className="cursor-pointer inline-flex items-center justify-center gap-2 rounded-2xl border border-white/15 bg-zinc-900/80 px-4 py-2.5 text-sm font-semibold text-zinc-100 shadow-md shadow-black/20 transition-all hover:-translate-y-0.5 hover:bg-zinc-800/80 hover:text-white active:scale-95"
           >
-            <ArrowLeft className="h-4 w-4" /> Go Back
+            <ArrowLeft className="h-4 w-4" /> Select/Record your own
           </button>
 
           <button

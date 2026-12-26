@@ -10,7 +10,7 @@ export type curry = {
 
 export type prevMeasurements = {
   overallScore: number | null;
-  ankleDistanceScore: number | null;
+  feetDistanceScore: number | null;
   kneeDistanceScore: number | null;
   flareScore: number | null;
   kneeFlareScore: number | null;

@@ -7,12 +7,10 @@ import {
 import NoVid from "../Frontend/NoVid";
 import {
   getBendFeedback,
-  getFeetDistanceFeedback,
-  getFlareFeedbackFromValues,
   getKneeDirectionFeedback,
   getKneeDistanceFeedback,
   getKneeFlareFeedback,
-} from "./feedbackFunctions";
+} from "./feedbackText";
 import type { prevMeasurements as PrevMeasurements } from "../types";
 import {
   getStoredPreviousMeasurements,
@@ -73,6 +71,7 @@ export default function Form({
   >(null);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [isAnalysisComplete, setIsAnalysisComplete] = useState(false);
+  const [analysisRunId, setAnalysisRunId] = useState(0);
   const [analysisProgress, setAnalysisProgress] = useState(0);
   const [downloadingResource, setDownloadingResource] =
     useState<YoloDownloadResource | null>(null);
@@ -145,16 +144,12 @@ export default function Form({
       latestMeasurementsRef,
       lowestKneeAngleRef,
       kneeDirection,
-      setFlareFeedback,
-      setFeetFeedback,
       setKneeFeedback,
       setKneeFlareFeedback,
       setKneeDirectionFeedback,
       setBendFeedback,
       dominantHand,
       getBendFeedback,
-      getFlareFeedbackFromValues,
-      getFeetDistanceFeedback,
       getKneeDistanceFeedback,
       getKneeFlareFeedback,
       getKneeDirectionFeedback,
@@ -172,8 +167,12 @@ export default function Form({
     topFramesRef,
     kneeFramesRef,
     restartAnalysisRef,
+    isAnalysisPaused,
+    toggleAnalysisPause,
+    resetAnalysisPause,
   } = usePoseDetection({
     videoURL,
+    analysisRunId,
     dominantHand,
     fastAnalysis,
     videoRef,
@@ -184,16 +183,12 @@ export default function Form({
         latestMeasurementsRef,
         lowestKneeAngleRef,
         kneeDirection,
-        setFlareFeedback,
-        setFeetFeedback,
         setKneeFeedback,
         setKneeFlareFeedback,
         setKneeDirectionFeedback,
         setBendFeedback,
         dominantHand,
         getBendFeedback,
-        getFlareFeedbackFromValues,
-        getFeetDistanceFeedback,
         getKneeDistanceFeedback,
         getKneeFlareFeedback,
         getKneeDirectionFeedback,
@@ -254,8 +249,22 @@ export default function Form({
   };
 
   const toggleFastAnalysis = () => {
+    resetAnalysisPause();
     clearAnalysisResults();
     setFastAnalysis((current) => !current);
+  };
+
+  const rerunAnalysis = () => {
+    resetAnalysisPause();
+    clearAnalysisResults();
+    setAnalysisRunId((current) => current + 1);
+  };
+
+  const selectDominantHand: React.Dispatch<
+    React.SetStateAction<"left" | "right" | null>
+  > = (hand) => {
+    resetAnalysisPause();
+    setDominantHand(hand);
   };
 
   const calculatedOverallScore = calculateOverallScore({
@@ -278,7 +287,7 @@ export default function Form({
   const retake = () => {
     const measurements: PrevMeasurements = {
       overallScore,
-      ankleDistanceScore: feetDistanceScore,
+      feetDistanceScore,
       kneeDistanceScore,
       flareScore,
       kneeFlareScore,
@@ -302,6 +311,7 @@ export default function Form({
       videoRef={videoRef}
       canvasRef={canvasRef}
       rewatchFeedback={rewatchFeedback}
+      rerunAnalysis={rerunAnalysis}
       retake={retake}
       prevMeasurements={prevMeasurements}
       hasPreviousMeasurements={hasPreviousMeasurements}
@@ -316,12 +326,14 @@ export default function Form({
       feetDistanceScore={feetDistanceScore}
       kneeDistanceScore={kneeDistanceScore}
       similarity={similarityRef}
-      setDominantHand={setDominantHand}
+      setDominantHand={selectDominantHand}
       kneeFeedback={kneeFeedback}
       kneeFlareFeedback={kneeFlareFeedback}
       kneeDirectionFeedback={kneeDirectionFeedback}
       overallScore={overallScore}
       isAnalyzing={isAnalyzing}
+      isAnalysisPaused={isAnalysisPaused}
+      onToggleAnalysisPause={toggleAnalysisPause}
       isAnalysisComplete={isAnalysisComplete}
       onDismissError={() => setErrorFeedback(null)}
       fastAnalysis={fastAnalysis}

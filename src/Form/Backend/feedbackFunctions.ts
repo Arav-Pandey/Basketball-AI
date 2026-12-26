@@ -1,25 +1,103 @@
+export const FEET_DISTANCE_IDEAL_MIN = 1.2;
+export const FEET_DISTANCE_IDEAL_MAX = 1.85;
+export const FEET_DISTANCE_TARGET_RATIO = 1.65;
+const FEET_DISTANCE_BEGINNING_MIDDLE_WEIGHT = 0.7;
+const FEET_DISTANCE_END_WEIGHT = 0.3;
+const FEET_DISTANCE_PHASE_OUTLIER_CHANGE = 0.9;
+export const ELBOW_FLARE_IDEAL_MIN = -0.05;
+export const ELBOW_FLARE_IDEAL_MAX = 0.25;
+const ELBOW_FLARE_TARGET_RATIO = 0.2;
+const ELBOW_FLARE_MAX_ERROR = 0.15;
+const ELBOW_FLARE_MIN_SCORE = 20;
+const KNEE_FLARE_NEAR_STRAIGHT_MAX = 0.02;
+const KNEE_FLARE_IDEAL_MIN = 0.06;
+const KNEE_FLARE_IDEAL_MAX = 0.14;
+const KNEE_FLARE_MAX_OFFSET = 0.3;
+const KNEE_FLARE_NEAR_STRAIGHT_SCORE = 90;
+const KNEE_FLARE_MIN_SCORE = 25;
+
 export function scoreElbowFlare(
   flareDistance: number,
   shoulderDistance: number,
 ): number {
-  const ratio = Math.abs(flareDistance / shoulderDistance);
-  const idealMax = 0.04;
-  const error = Math.max(0, ratio - idealMax);
-  const maxError = 0.2;
-  const minScore = 20;
-  const score = 100 - (100 - minScore) * (error / maxError);
+  const ratio = flareDistance / shoulderDistance;
+  const maxDeviation = Math.max(
+    ELBOW_FLARE_TARGET_RATIO - ELBOW_FLARE_IDEAL_MIN,
+    ELBOW_FLARE_IDEAL_MAX - ELBOW_FLARE_TARGET_RATIO,
+  );
+  const clampedRatio = Math.min(
+    ELBOW_FLARE_IDEAL_MAX,
+    Math.max(ELBOW_FLARE_IDEAL_MIN, ratio),
+  );
+  const deviation = Math.abs(clampedRatio - ELBOW_FLARE_TARGET_RATIO);
+  const scoreAtIdealBoundary = Math.max(
+    80,
+    Math.round(100 - (deviation / maxDeviation) * 20),
+  );
 
-  return Math.max(minScore, Math.min(100, Math.round(score)));
+  if (ratio >= ELBOW_FLARE_IDEAL_MIN && ratio <= ELBOW_FLARE_IDEAL_MAX)
+    return scoreAtIdealBoundary;
+
+  const distanceOutsideIdealRange =
+    ratio < ELBOW_FLARE_IDEAL_MIN
+      ? ELBOW_FLARE_IDEAL_MIN - ratio
+      : ratio - ELBOW_FLARE_IDEAL_MAX;
+  const outsideRangePenalty = Math.min(
+    distanceOutsideIdealRange / ELBOW_FLARE_MAX_ERROR,
+    1,
+  );
+
+  return Math.max(
+    ELBOW_FLARE_MIN_SCORE,
+    Math.round(
+      scoreAtIdealBoundary -
+        (scoreAtIdealBoundary - ELBOW_FLARE_MIN_SCORE) * outsideRangePenalty,
+    ),
+  );
 }
 
-export function scoreKneeFlare(kneeFlare: number): number {
-  const ideal = 0;
-  const maxError = 0.22;
+export function scoreKneeFlare(
+  kneeFlare: number,
+  dominantHand: "right" | "left" | null,
+): number {
+  if (dominantHand === null) return 0;
 
-  const error = Math.abs(kneeFlare - ideal);
-  const score = 100 * (1 - error / maxError);
+  const targetSign = dominantHand === "right" ? 1 : -1;
+  const signedMagnitude = kneeFlare * targetSign;
+  const magnitude = Math.abs(signedMagnitude);
+  const isCorrectDirection = signedMagnitude >= 0;
 
-  return Math.max(0, Math.min(100, Math.round(score)));
+  if (magnitude <= KNEE_FLARE_NEAR_STRAIGHT_MAX)
+    return KNEE_FLARE_NEAR_STRAIGHT_SCORE;
+
+  if (isCorrectDirection && magnitude <= KNEE_FLARE_IDEAL_MIN) {
+    const progress =
+      (magnitude - KNEE_FLARE_NEAR_STRAIGHT_MAX) /
+      (KNEE_FLARE_IDEAL_MIN - KNEE_FLARE_NEAR_STRAIGHT_MAX);
+    return Math.round(
+      KNEE_FLARE_NEAR_STRAIGHT_SCORE +
+        (100 - KNEE_FLARE_NEAR_STRAIGHT_SCORE) * progress,
+    );
+  }
+
+  if (isCorrectDirection && magnitude <= KNEE_FLARE_IDEAL_MAX) return 100;
+
+  if (isCorrectDirection) {
+    const penalty =
+      (Math.min(magnitude, KNEE_FLARE_MAX_OFFSET) - KNEE_FLARE_IDEAL_MAX) /
+      (KNEE_FLARE_MAX_OFFSET - KNEE_FLARE_IDEAL_MAX);
+    return Math.round(100 - (100 - KNEE_FLARE_MIN_SCORE) * penalty);
+  }
+
+  const wrongDirectionPenalty =
+    (Math.min(magnitude, KNEE_FLARE_MAX_OFFSET) -
+      KNEE_FLARE_NEAR_STRAIGHT_MAX) /
+    (KNEE_FLARE_MAX_OFFSET - KNEE_FLARE_NEAR_STRAIGHT_MAX);
+  return Math.round(
+    KNEE_FLARE_NEAR_STRAIGHT_SCORE -
+      (KNEE_FLARE_NEAR_STRAIGHT_SCORE - KNEE_FLARE_MIN_SCORE) *
+        wrongDirectionPenalty,
+  );
 }
 
 export function scoreBendAngle(angle: number): number {
@@ -68,155 +146,140 @@ export function scoreKneeDistance(
   return Math.max(minScore, Math.min(100, Math.round(score)));
 }
 
+function scoreFeetDistanceRatio(ratio: number): number {
+  if (ratio < 0.1) return Math.max(25, 40 - (0.1 - ratio) * 300);
+
+  const maxDeviation = Math.max(
+    FEET_DISTANCE_TARGET_RATIO - FEET_DISTANCE_IDEAL_MIN,
+    FEET_DISTANCE_IDEAL_MAX - FEET_DISTANCE_TARGET_RATIO,
+  );
+  const clampedRatio = Math.min(
+    FEET_DISTANCE_IDEAL_MAX,
+    Math.max(FEET_DISTANCE_IDEAL_MIN, ratio),
+  );
+  const deviation = Math.abs(clampedRatio - FEET_DISTANCE_TARGET_RATIO);
+  const scoreAtIdealBoundary = Math.max(
+    80,
+    Math.round(100 - (deviation / maxDeviation) * 20),
+  );
+
+  if (ratio >= FEET_DISTANCE_IDEAL_MIN && ratio <= FEET_DISTANCE_IDEAL_MAX)
+    return scoreAtIdealBoundary;
+
+  const distanceOutsideIdealRange =
+    ratio < FEET_DISTANCE_IDEAL_MIN
+      ? FEET_DISTANCE_IDEAL_MIN - ratio
+      : ratio - FEET_DISTANCE_IDEAL_MAX;
+  const outsideRangePenalty = Math.min(distanceOutsideIdealRange / 0.3, 1);
+  return Math.max(
+    40,
+    Math.round(
+      scoreAtIdealBoundary - (scoreAtIdealBoundary - 40) * outsideRangePenalty,
+    ),
+  );
+}
+
+function getMedianRatio(ratios: number[]): number | null {
+  if (ratios.length === 0) return null;
+
+  const sortedRatios = [...ratios].sort((a, b) => a - b);
+  const midpoint = Math.floor(sortedRatios.length / 2);
+
+  if (sortedRatios.length % 2 === 1) return sortedRatios[midpoint];
+
+  return (sortedRatios[midpoint - 1] + sortedRatios[midpoint]) / 2;
+}
+
+export function getFeetDistancePhaseOutlier(frameRatios: number[]): {
+  phase: "beginning" | "middle" | "end";
+  phaseRatio: number;
+  comparisonRatio: number;
+} | null {
+  const validRatios = frameRatios.filter(Number.isFinite);
+  if (validRatios.length < 2) return null;
+
+  const phaseSamples = [
+    { phase: "beginning" as const, index: 0 },
+    ...(validRatios.length >= 3
+      ? [
+          {
+            phase: "middle" as const,
+            index: Math.floor(validRatios.length / 2),
+          },
+        ]
+      : []),
+    { phase: "end" as const, index: validRatios.length - 1 },
+  ];
+
+  let outlier: {
+    phase: "beginning" | "middle" | "end";
+    phaseRatio: number;
+    comparisonRatio: number;
+    difference: number;
+  } | null = null;
+
+  for (const phase of phaseSamples) {
+    const phaseRatio = validRatios[phase.index];
+    const comparisonRatio = getMedianRatio(
+      validRatios.filter((_, index) => index !== phase.index),
+    );
+
+    if (phaseRatio === null || comparisonRatio === null) continue;
+
+    const difference = Math.abs(phaseRatio - comparisonRatio);
+    if (
+      difference + Number.EPSILON >= FEET_DISTANCE_PHASE_OUTLIER_CHANGE &&
+      (outlier === null || difference > outlier.difference)
+    ) {
+      outlier = { ...phase, phaseRatio, comparisonRatio, difference };
+    }
+  }
+
+  return outlier;
+}
+
+export function getFeetDistanceFrameAverageScore(
+  frameRatios: number[],
+): number | null {
+  const validRatios = frameRatios.filter(Number.isFinite);
+  if (validRatios.length === 0) return null;
+
+  const frameScoreSum = validRatios.reduce(
+    (sum, ratio) => sum + scoreFeetDistanceRatio(ratio),
+    0,
+  );
+
+  return frameScoreSum / validRatios.length;
+}
+
 export function scoreFeetDistance(
   feetDistance: number,
   hipDistance: number,
+  frameRatios: number[] = [],
 ): number {
-  const ratio = feetDistance / hipDistance;
-  const idealMin = 1.15;
-  const idealMax = 1.45;
+  const finalRatio = feetDistance / hipDistance;
+  const averageScore = scoreFeetDistanceRatio(finalRatio);
 
-  if (ratio >= idealMin && ratio <= idealMax) return 100;
+  const validRatios = frameRatios.filter(Number.isFinite);
 
-  if (ratio < idealMin) {
-    const error = idealMin - ratio;
-    const maxTooCloseError = 0.65;
-    return Math.max(0, Math.round(100 * (1 - error / maxTooCloseError)));
-  }
+  if (validRatios.length === 0) return averageScore;
 
-  if (ratio <= 1.5) {
-    const error = ratio - idealMax;
-    return Math.max(75, Math.round(100 - (error / 0.05) * 25));
-  }
+  const beginningMiddleEndIndex = Math.min(
+    validRatios.length - 1,
+    Math.ceil(validRatios.length * FEET_DISTANCE_BEGINNING_MIDDLE_WEIGHT),
+  );
+  const beginningMiddleScore =
+    getFeetDistanceFrameAverageScore(
+      validRatios.slice(0, beginningMiddleEndIndex),
+    ) ?? averageScore;
+  const endScore =
+    getFeetDistanceFrameAverageScore(
+      validRatios.slice(beginningMiddleEndIndex),
+    ) ?? averageScore;
 
-  const widerStanceProgress = Math.min((ratio - 1.5) / 0.15, 1);
-  return Math.round(75 - widerStanceProgress * 10);
+  return Math.round(
+    beginningMiddleScore * FEET_DISTANCE_BEGINNING_MIDDLE_WEIGHT +
+      endScore * FEET_DISTANCE_END_WEIGHT,
+  );
 }
 
-export function getBendFeedback(angle: number) {
-  const MIN = 129;
-  const MAX = 133;
-  const score = scoreBendAngle(angle);
-
-  if (score === 100) return "Good bend! Keep it up!";
-
-  const isSlight = score >= 65;
-  if (angle < MIN)
-    return `${isSlight ? "Slightly reduce" : "Reduce"} your knee bend (aim around 129–133°).`;
-
-  if (angle > MAX)
-    return `${isSlight ? "Slightly increase" : "Increase"} your knee bend (aim around 129–133°).`;
-
-  return "Good bend! Keep it up!";
-}
-
-export function getFeetDistanceFeedback(
-  feetDistance: number | null,
-  hipDistance: number | null,
-) {
-  if (feetDistance === null) return "Unable to detect feet distance.";
-  if (hipDistance === null || hipDistance <= 0)
-    return "Unable to detect hip distance.";
-
-  const score = scoreFeetDistance(feetDistance, hipDistance);
-  if (score === 100) return "Good feet placement! Keep it up!";
-
-  const isSlight = score >= 65;
-  const MIN = hipDistance * 1.15;
-  const MAX = hipDistance * 1.45;
-
-  if (feetDistance < MIN)
-    return `${isSlight ? "Feet are slightly too close" : "Feet are too close"} together. Try keeping your feet a little wider than hip-width.`;
-
-  if (feetDistance > MAX) {
-    if (isSlight)
-      return "Feet need to be a little closer together, but your stance is still good. Aim for 1.15–1.45 times hip-width.";
-
-    return "Feet are much too far apart. Try bringing them closer together, closer to 1.15–1.45 times hip-width.";
-  }
-
-  return "Good feet placement! Keep it up!";
-}
-
-export function getFlareFeedbackFromValues(
-  flareDistance: number | null,
-  shoulderDistance: number | null,
-) {
-  if (flareDistance === null)
-    return "Arms not fully visible. Unable to calculate elbow flare.";
-  if (shoulderDistance === null || shoulderDistance <= 0)
-    return "Unable to detect shoulder distance.";
-
-  const score = scoreElbowFlare(flareDistance, shoulderDistance);
-  if (score === 100) return "Good elbow alignment! Keep it up!";
-
-  const isSlight = score >= 65;
-  return `Elbow is ${isSlight ? "slightly " : ""}too far from your shooting shoulder line. Bring it closer.`;
-}
-
-export function getKneeFlareFeedback(kneeFlare: number | null) {
-  if (kneeFlare === null)
-    return "Knees or hips not fully visible. Unable to calculate knee flare feedback.";
-
-  const score = scoreKneeFlare(kneeFlare);
-  if (score === 100) return "Good knee alignment! Keep it up!";
-
-  if (score < 65)
-    return "Knees are flaring outward too much. Try keeping your knees more in line with your hips and toes.";
-
-  return "Knees are slightly flaring outward. Consider keeping them more aligned during your shot.";
-}
-
-export function getKneeDirectionFeedback(
-  dominantHand: "right" | "left" | null,
-  kneeDirection: "right" | "left" | "forward" | null,
-) {
-  if (dominantHand === null) return "Dominant Hand not selected.";
-  if (kneeDirection === null)
-    return "Knee Direction was not able to be calculated.";
-
-  const isRightHand = dominantHand === "right";
-  const correctKnee = isRightHand ? "left" : "right";
-  const targetClock = isRightHand ? "10-12" : "12-2";
-
-  if (kneeDirection === correctKnee)
-    return `Overall Knee Direction is good! Make sure your knees are pointing at ${targetClock} o'clock.`;
-
-  return `Knee is not facing in the right direction. Since you are a ${dominantHand} handed shooter, keep your knees facing at ${targetClock} o'clock`;
-}
-
-export function getKneeDistanceFeedback(
-  kneeDistance: number | null,
-  hipDistance: number | null,
-  kneeAngle: number | null = null,
-) {
-  if (kneeDistance === null)
-    return "Knee distance was unable to be calculated.";
-  if (hipDistance === null || hipDistance <= 0)
-    return "Hip distance was unable to be calculated.";
-
-  const score = scoreKneeDistance(kneeDistance, hipDistance, kneeAngle);
-  if (score === 100) return "Good knee distance! Keep it up!";
-
-  const MIN = hipDistance * 0.9;
-  const MAX = hipDistance * getKneeDistanceIdealMax(kneeAngle);
-  const isSlight = score !== null && score >= 65;
-
-  if (kneeDistance < MIN)
-    return `Knees are ${isSlight ? "slightly too close" : "too close"} together. Try keeping them just a little closer than your hip width.`;
-
-  if (kneeDistance > MAX)
-    return `Knee distance is ${isSlight ? "slightly too wide" : "too wide"}. Try keeping your knees ${kneeAngle !== null && kneeAngle <= 145 ? "at hip width or closer while bent" : "no more than a little wider than hip width"}.`;
-
-  return "Good knee distance! Keep it up!";
-}
-
-export function getSimilarityFeedback(similarity: number) {
-  const same = `You have ${similarity}% resemblance to Stephen Curry's shot.`;
-  if (similarity >= 90) return `Amazing! ${same}`;
-  if (similarity >= 75) return `Great! ${same}`;
-  if (similarity >= 60) return `Good! ${same}`;
-  if (similarity >= 40)
-    return `Not quite similar to Stephen Curry's shot. ${same}`;
-  return `Not at all similar to Stephen Curry's form yet. ${same}`;
-}

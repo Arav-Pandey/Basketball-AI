@@ -4,7 +4,7 @@ const PREVIOUS_MEASUREMENTS_STORAGE_KEY = "prevMeasurements";
 
 const emptyPreviousMeasurements = (): PrevMeasurements => ({
   overallScore: null,
-  ankleDistanceScore: null,
+  feetDistanceScore: null,
   kneeDistanceScore: null,
   flareScore: null,
   kneeFlareScore: null,
@@ -28,7 +28,7 @@ export function getStoredPreviousMeasurements(): PrevMeasurements {
     const stored = storedMeasurements as Record<string, unknown>;
 
     if (
-      !isScore(stored.ankleDistanceScore) ||
+      !isScore(stored.feetDistanceScore) ||
       !isScore(stored.kneeDistanceScore) ||
       !isScore(stored.flareScore) ||
       !isScore(stored.kneeFlareScore) ||

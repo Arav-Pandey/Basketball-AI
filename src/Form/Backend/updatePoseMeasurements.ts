@@ -4,8 +4,9 @@ import {
   calculateHorizontalDistance,
   checkKeypointVisibility,
   emptyMeasurements,
+  getFlareDirection,
 } from "./calculations";
-import { getKneeFlareFeedback } from "./feedbackFunctions";
+import { getKneeFlareFeedback } from "./feedbackText";
 import type { DetectProps } from "./detect";
 import { minVisibility } from "./drawPoseFrame";
 import type { PosePoint } from "../types";
@@ -38,15 +39,15 @@ export function updatePoseMeasurements(
   const leftShoulder = landmarks[11];
   const elbow = dominantHand === "right" ? landmarks[14] : landmarks[13];
   const wrist = dominantHand === "right" ? landmarks[16] : landmarks[15];
-  const rightAnkle = landmarks[28];
-  const leftAnkle = landmarks[27];
+  const rightFeet = landmarks[28];
+  const leftFeet = landmarks[27];
   const rightKnee = landmarks[26];
   const leftKnee = landmarks[25];
   const rightHip = landmarks[24];
   const leftHip = landmarks[23];
   const hip = dominantHand === "right" ? rightHip : leftHip;
   const knee = dominantHand === "right" ? rightKnee : leftKnee;
-  const ankle = dominantHand === "right" ? rightAnkle : leftAnkle;
+  const feet = dominantHand === "right" ? rightFeet : leftFeet;
 
   if (
     !shoulder ||
@@ -54,13 +55,13 @@ export function updatePoseMeasurements(
     !leftShoulder ||
     !elbow ||
     !wrist ||
-    !rightAnkle ||
-    !leftAnkle ||
+    !rightFeet ||
+    !leftFeet ||
     !rightKnee ||
     !leftKnee ||
     !hip ||
     !knee ||
-    !ankle
+    !feet
   ) {
     setErrorFeedback("⚠️ Unable to detect all keypoints.");
     return false;
@@ -74,16 +75,16 @@ export function updatePoseMeasurements(
       leftShoulder,
       elbow,
       wrist,
-      rightAnkle,
-      leftAnkle,
+      rightFeet,
+      leftFeet,
       rightKnee,
       leftKnee,
     },
     minVisibility,
   );
-  const anklesVisible =
-    leftAnkle.visibility > minVisibility &&
-    rightAnkle.visibility > minVisibility;
+  const feetVisible =
+    leftFeet.visibility > minVisibility &&
+    rightFeet.visibility > minVisibility;
   const kneesVisible =
     leftKnee.visibility > minVisibility && rightKnee.visibility > minVisibility;
   const hipsVisible =
@@ -99,14 +100,14 @@ export function updatePoseMeasurements(
   const bendVisible =
     hip.visibility > minVisibility &&
     knee.visibility > minVisibility &&
-    ankle.visibility > minVisibility;
+    feet.visibility > minVisibility;
 
   setErrorFeedback(
     keypointsVisible ? null : "⚠️ Some keypoints not visible enough.",
   );
 
   if (bendVisible) {
-    kneeAngle = calculateAngle(hip, knee, ankle, aspectRatio);
+    kneeAngle = calculateAngle(hip, knee, feet, aspectRatio);
     measurements.kneeAngle = kneeAngle;
     lowestKneeAngleRef.current = Math.min(
       lowestKneeAngleRef.current,
@@ -114,10 +115,10 @@ export function updatePoseMeasurements(
     );
   }
 
-  if (anklesVisible) {
+  if (feetVisible) {
     measurements.feetDistance = calculateHorizontalDistance(
-      rightAnkle,
-      leftAnkle,
+      rightFeet,
+      leftFeet,
     );
   }
   if (kneesVisible) {
@@ -136,13 +137,26 @@ export function updatePoseMeasurements(
         leftHip,
         aspectRatio,
       );
-      currentKneeFlare = Math.abs(hip.x - knee.x) * aspectRatio;
+      const rightKneeOffset =
+        (rightKnee.x - rightHip.x) * aspectRatio;
+      const leftKneeOffset = (leftKnee.x - leftHip.x) * aspectRatio;
+      const averageKneeOffset = (rightKneeOffset + leftKneeOffset) / 2;
+
+      if (measurements.hipDistance > 0) {
+        currentKneeFlare = averageKneeOffset / measurements.hipDistance;
+      }
       currentKneeDirection =
-        knee.x < hip.x ? "right" : knee.x > hip.x ? "left" : "forward";
+        currentKneeFlare !== null && currentKneeFlare > 0.02
+          ? "left"
+          : currentKneeFlare !== null && currentKneeFlare < -0.02
+            ? "right"
+            : "forward";
       setKneeDirection(currentKneeDirection);
     }
 
-    setKneeFlareFeedback(getKneeFlareFeedback(currentKneeFlare));
+    setKneeFlareFeedback(
+      getKneeFlareFeedback(currentKneeFlare, dominantHand),
+    );
     measurements.kneeFlare = currentKneeFlare;
   }
   if (shouldersVisible) {
@@ -155,11 +169,17 @@ export function updatePoseMeasurements(
   if (
     shootingArmVisible &&
     shouldersVisible &&
-    anklesVisible &&
+    feetVisible &&
     kneesVisible &&
     hipsVisible
   ) {
-    measurements.flareDistance = elbow.x - shoulder.x;
+    const flareDirection = getFlareDirection(
+      dominantHand,
+      rightShoulder,
+      leftShoulder,
+    );
+    measurements.flareDistance =
+      (elbow.x - shoulder.x) * flareDirection;
     topFramesRef.current.push({
       wristY: wrist.y,
       flare: measurements.flareDistance,

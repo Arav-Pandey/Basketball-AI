@@ -83,11 +83,24 @@ interface VideoPoseAnalysisOptions {
   poseReplacementCacheRef: React.MutableRefObject<
     Map<number, Map<number, PosePoint>>
   >;
+  analysisPausedRef: React.MutableRefObject<boolean>;
   setAnalysisProgress: React.Dispatch<React.SetStateAction<number>>;
   setIsAnalyzing: React.Dispatch<React.SetStateAction<boolean>>;
   onDownloadStatusChange: YoloDownloadStatusChange;
   setErrorFeedback: React.Dispatch<React.SetStateAction<string | null>>;
+  onAnalysisPauseReset: () => void;
   onAnalysisReady: () => Promise<void>;
+}
+
+async function waitForAnalysisResume(
+  analysisPausedRef: React.MutableRefObject<boolean>,
+  isCancelled: () => boolean,
+): Promise<boolean> {
+  while (analysisPausedRef.current && !isCancelled()) {
+    await new Promise<void>((resolve) => setTimeout(resolve, 100));
+  }
+
+  return !isCancelled();
 }
 
 export function rebuildPoseMeasurements(
@@ -125,10 +138,12 @@ export async function analyzeVideoPoses({
   detectProps,
   yoloPoseCacheRef,
   poseReplacementCacheRef,
+  analysisPausedRef,
   setAnalysisProgress,
   setIsAnalyzing,
   onDownloadStatusChange,
   setErrorFeedback,
+  onAnalysisPauseReset,
   onAnalysisReady,
 }: VideoPoseAnalysisOptions): Promise<void> {
   try {
@@ -145,7 +160,14 @@ export async function analyzeVideoPoses({
     let samples = 0;
 
     for (let frame = 0; frame < frameCount; frame += 1) {
-      if (detectProps.isAnalysisCancelled()) return;
+      if (
+        !(await waitForAnalysisResume(
+          analysisPausedRef,
+          detectProps.isAnalysisCancelled,
+        ))
+      ) {
+        return;
+      }
       const timestamp =
         frame === frameCount - 1
           ? Math.max(clipStart, clipEnd - 0.001)
@@ -154,7 +176,14 @@ export async function analyzeVideoPoses({
       const seekStarted = performance.now();
       await seekVideoTo(video, timestamp);
       totalSeekMs += performance.now() - seekStarted;
-      if (detectProps.isAnalysisCancelled()) return;
+      if (
+        !(await waitForAnalysisResume(
+          analysisPausedRef,
+          detectProps.isAnalysisCancelled,
+        ))
+      ) {
+        return;
+      }
 
       const pose = await detectYolo26Pose(
         video,
@@ -167,7 +196,14 @@ export async function analyzeVideoPoses({
         },
         onDownloadStatusChange,
       );
-      if (detectProps.isAnalysisCancelled()) return;
+      if (
+        !(await waitForAnalysisResume(
+          analysisPausedRef,
+          detectProps.isAnalysisCancelled,
+        ))
+      ) {
+        return;
+      }
       yoloPoseCacheRef.current.set(frameIndex, pose);
       setAnalysisProgress((frame + 1) / frameCount);
     }
@@ -198,6 +234,7 @@ export async function analyzeVideoPoses({
   } catch (error) {
     if (detectProps.isAnalysisCancelled()) return;
     console.error("YOLO analysis failed:", error);
+    onAnalysisPauseReset();
     onDownloadStatusChange(null);
     setIsAnalyzing(false);
     setErrorFeedback(

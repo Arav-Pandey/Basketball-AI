@@ -6,6 +6,7 @@ export {
   calculateAngle,
   calculateDistance,
   calculateHorizontalDistance,
+  getFlareDirection,
   type KneeFrame,
   type TopFrame,
 } from "./measurementGeometry";
@@ -32,8 +33,8 @@ interface KeypointVisibilityProps {
   leftShoulder: PosePoint;
   elbow: PosePoint;
   wrist: PosePoint;
-  rightAnkle: PosePoint;
-  leftAnkle: PosePoint;
+  rightFeet: PosePoint;
+  leftFeet: PosePoint;
   rightKnee: PosePoint;
   leftKnee: PosePoint;
 }
@@ -44,8 +45,8 @@ export function checkKeypointVisibility(
     leftShoulder,
     elbow,
     wrist,
-    rightAnkle,
-    leftAnkle,
+    rightFeet,
+    leftFeet,
     rightKnee,
     leftKnee,
   }: KeypointVisibilityProps,
@@ -56,8 +57,8 @@ export function checkKeypointVisibility(
     leftShoulder.visibility < threshold ||
     elbow.visibility < threshold ||
     wrist.visibility < threshold ||
-    rightAnkle.visibility < threshold ||
-    leftAnkle.visibility < threshold ||
+    rightFeet.visibility < threshold ||
+    leftFeet.visibility < threshold ||
     rightKnee.visibility < threshold ||
     leftKnee.visibility < threshold
   ) {
@@ -92,21 +93,11 @@ interface MeasurementProps {
   latestMeasurementsRef: React.MutableRefObject<Measurements>;
   lowestKneeAngleRef: React.MutableRefObject<number | null>;
   kneeDirection: "right" | "left" | "forward" | null;
-  setFlareFeedback: React.Dispatch<React.SetStateAction<string | null>>;
-  setFeetFeedback: React.Dispatch<React.SetStateAction<string | null>>;
   setKneeFeedback: React.Dispatch<React.SetStateAction<string | null>>;
   setKneeFlareFeedback: React.Dispatch<React.SetStateAction<string | null>>;
   setKneeDirectionFeedback: React.Dispatch<React.SetStateAction<string | null>>;
   setBendFeedback: React.Dispatch<React.SetStateAction<string | null>>;
   dominantHand: "right" | "left" | null;
-  getFlareFeedbackFromValues: (
-    flareDistance: number | null,
-    shoulderDistance: number | null,
-  ) => string;
-  getFeetDistanceFeedback: (
-    feetDistance: number | null,
-    hipDistance: number | null,
-  ) => string;
   getKneeDistanceFeedback: (
     kneeDistance: number | null,
     hipDistance: number | null,
@@ -115,7 +106,7 @@ interface MeasurementProps {
   getBendFeedback: (lowestKneeAngle: number) => string;
   getKneeFlareFeedback: (
     kneeFlare: number | null,
-    hipDistance: number | null,
+    dominantHand: "right" | "left" | null,
   ) => string;
   getKneeDirectionFeedback: (
     dominantHand: "right" | "left" | null,
@@ -127,44 +118,25 @@ export function updateFeedbackFromLatestMeasurements({
   latestMeasurementsRef,
   lowestKneeAngleRef,
   kneeDirection,
-  setFlareFeedback,
-  setFeetFeedback,
   setKneeFeedback,
   setKneeFlareFeedback,
   setKneeDirectionFeedback,
   setBendFeedback,
   dominantHand,
   getBendFeedback,
-  getFlareFeedbackFromValues,
-  getFeetDistanceFeedback,
   getKneeDistanceFeedback,
   getKneeFlareFeedback,
   getKneeDirectionFeedback,
 }: MeasurementProps) {
   const measurements = latestMeasurementsRef.current;
   const hasMeasurementData =
-    measurements.feetDistance !== null ||
     measurements.kneeDistance !== null ||
-    measurements.shoulderDistance !== null ||
-    measurements.flareDistance !== null ||
     measurements.kneeFlare !== null ||
     Number.isFinite(lowestKneeAngleRef.current) ||
     kneeDirection !== null;
 
   if (!hasMeasurementData) return;
 
-  setFlareFeedback(
-    getFlareFeedbackFromValues(
-      measurements.flareDistance,
-      measurements.shoulderDistance,
-    ),
-  );
-  setFeetFeedback(
-    getFeetDistanceFeedback(
-      measurements.feetDistance,
-      measurements.hipDistance,
-    ),
-  );
   setKneeFeedback(
     getKneeDistanceFeedback(
       measurements.kneeDistance,
@@ -173,7 +145,7 @@ export function updateFeedbackFromLatestMeasurements({
     ),
   );
   setKneeFlareFeedback(
-    getKneeFlareFeedback(measurements.kneeFlare, measurements.hipDistance),
+    getKneeFlareFeedback(measurements.kneeFlare, dominantHand),
   );
   setKneeDirectionFeedback(
     getKneeDirectionFeedback(dominantHand, kneeDirection),

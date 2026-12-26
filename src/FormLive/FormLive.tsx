@@ -24,7 +24,7 @@ export default function FormLive() {
 
   const VIS_THRESHOLD = 0.4;
 
-  const [ankleFeedback, setAnkleFeedback] = useState("");
+  const [feetFeedback, setFeetFeedback] = useState("");
   const [kneeFeedback, setKneeFeedback] = useState("");
   const [flareFeedback, setFlareFeedback] = useState("");
   const [bendFeedback, setBendFeedback] = useState("");
@@ -81,7 +81,7 @@ export default function FormLive() {
             canvasRef,
             poseLandmarker,
             dominantHand,
-            setAnkleFeedback,
+            setFeetFeedback,
             setKneeFeedback,
             setFlareFeedback,
             setBendFeedback,
@@ -105,7 +105,7 @@ export default function FormLive() {
     <DisplayLive
       videoRef={videoRef}
       canvasRef={canvasRef}
-      ankleFeedback={ankleFeedback}
+      feetFeedback={feetFeedback}
       kneeFeedback={kneeFeedback}
       flareFeedback={flareFeedback}
       bendFeedback={bendFeedback}

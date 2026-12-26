@@ -53,6 +53,7 @@ export default function Display({
   videoRef,
   canvasRef,
   rewatchFeedback,
+  rerunAnalysis,
   retake,
   prevMeasurements,
   hasPreviousMeasurements,
@@ -72,6 +73,8 @@ export default function Display({
   kneeFlareScore,
   overallScore,
   isAnalyzing,
+  isAnalysisPaused,
+  onToggleAnalysisPause,
   isAnalysisComplete,
   onDismissError,
   fastAnalysis,
@@ -82,6 +85,7 @@ export default function Display({
 }: DisplayProps) {
   const navigate = useNavigate();
   const [showComparison, setShowComparison] = useState(false);
+  const showAnalysisResults = isAnalysisComplete && !isAnalyzing;
 
   useEffect(() => {
     window.scrollTo({
@@ -102,18 +106,22 @@ export default function Display({
 
       <HandOverlay setDominantHand={setDominantHand} />
 
-      <OverallScoreHeader
-        bendScore={bendScore}
-        flareScore={flareScore}
-        kneeFlareScore={kneeFlareScore}
-        feetDistanceScore={feetDistanceScore}
-        kneeDistanceScore={kneeDistanceScore}
-      />
+      {showAnalysisResults && (
+        <OverallScoreHeader
+          bendScore={bendScore}
+          flareScore={flareScore}
+          kneeFlareScore={kneeFlareScore}
+          feetDistanceScore={feetDistanceScore}
+          kneeDistanceScore={kneeDistanceScore}
+        />
+      )}
 
       <AnalysisVideoPlayer
         videoRef={videoRef}
         canvasRef={canvasRef}
         isAnalyzing={isAnalyzing}
+        isAnalysisPaused={isAnalysisPaused}
+        onToggleAnalysisPause={onToggleAnalysisPause}
         fastAnalysis={fastAnalysis}
         onToggleFastAnalysis={onToggleFastAnalysis}
         analysisProgress={analysisProgress}
@@ -121,10 +129,12 @@ export default function Display({
         hasPreviousMeasurements={hasPreviousMeasurements}
         onShowComparison={() => setShowComparison(true)}
         rewatchFeedback={rewatchFeedback}
+        rerunAnalysis={rerunAnalysis}
+        isAnalysisComplete={isAnalysisComplete}
         onRetake={() => handleRetake(isAnalyzing, navigate, retake)}
       />
 
-      {isAnalysisComplete && (
+      {showAnalysisResults && (
         <div className="mx-auto mb-5 mt-8 w-full max-w-5xl sm:mt-12">
           <div className="rounded-3xl border border-orange-500/25 bg-zinc-950/80 p-4 shadow-[0_20px_60px_rgba(0,0,0,0.35)] backdrop-blur-xl sm:p-5">
             <div className="mb-4 flex justify-end">
@@ -191,7 +201,7 @@ export default function Display({
         <Compare
           prevMeasurements={prevMeasurements}
           overallScore={overallScore}
-          ankleDistanceScore={feetDistanceScore}
+          feetDistanceScore={feetDistanceScore}
           kneeDistanceScore={kneeDistanceScore}
           flareScore={flareScore}
           kneeFlareScore={kneeFlareScore}

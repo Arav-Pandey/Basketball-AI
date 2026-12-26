@@ -91,7 +91,7 @@ In a YouTube video by Coach Dave Love | NBA Shooting Coach (https://www.youtube.
 
 Coach Dave Love | NBA Shooting Coach explains that keeping the knees aligned with the feet helps maintain balance and improves the ability to create force from the lower body. That makes knee flare an important part of form analysis.
 `,
-    summary: `Knee flare is how far your knees move outward from being directly in line with your hips. A slight outward flare keeps your knees aligned over your feet, improving balance and reducing unnecessary stress on the joints. Proper knee flare helps create a stable, controlled shooting position.`,
+    summary: `Knee alignment compares both knees to their same-side hips. For a right-handed shooter, both knees should have a slight tilt toward the left; for a left-handed shooter, both knees should tilt slightly toward the right. A nearly straight stance is acceptable, but a small, consistent tilt toward the correct side is the strongest alignment.`,
     videoLink: "https://www.youtube.com/watch?v=emI6Au1ZPHE",
     videoDescription:
       "Watch this video to learn where your knees should be pointing while shooting a basketball.",

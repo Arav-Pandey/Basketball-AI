@@ -84,7 +84,7 @@ Each metric looks at a different part of the shooting motion.
 | ---------------- | -------------------------------------------------------------- |
 | Feet Distance    | Spacing between the feet and stance balance                    |
 | Elbow Alignment  | Whether the shooting elbow stays near the body                 |
-| Knee Bend        | The hip-knee-ankle angle                                       |
+| Knee Bend        | The hip-knee-feet angle                                        |
 | Knee Distance    | Spacing and alignment between the knees                        |
 | Knee Flare       | Whether the knees move away from a stable position             |
 | Knee Direction   | Whether the knees face toward the target                       |
@@ -135,7 +135,7 @@ Using the app is pretty straightforward:
 Pose detection depends heavily on video quality and how much of the player is visible. For more reliable results:
 
 - Record from a full-body, front-facing view.
-- Keep your shoulders, elbows, wrists, hips, knees, and ankles visible.
+- Keep your shoulders, elbows, wrists, hips, knees, and feet visible.
 - Use bright, even lighting.
 - Keep the camera steady.
 - Record continuously from the setup through the release of the shot.

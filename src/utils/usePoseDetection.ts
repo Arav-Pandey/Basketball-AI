@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { DetectProps } from "../Form/Backend/detect";
 import {
   emptyMeasurements,
@@ -19,6 +19,7 @@ import type { YoloDownloadResource } from "../Form/Backend/yolo26Pose";
 
 interface UsePoseDetectionProps {
   videoURL: string;
+  analysisRunId: number;
   dominantHand: "left" | "right" | null;
   fastAnalysis: boolean;
   videoRef: React.RefObject<HTMLVideoElement | null>;
@@ -50,6 +51,7 @@ interface UsePoseDetectionProps {
 export function usePoseDetection(props: UsePoseDetectionProps) {
   const {
     videoURL,
+    analysisRunId,
     dominantHand,
     fastAnalysis,
     videoRef,
@@ -71,11 +73,21 @@ export function usePoseDetection(props: UsePoseDetectionProps) {
   const lowestKneeAngleRef = useRef<number>(Infinity);
   const animationFrameIdRef = useRef<number>(0);
   const lastVideoTimeRef = useRef(-1);
+  const analysisPausedRef = useRef(false);
+  const [isAnalysisPaused, setIsAnalysisPaused] = useState(false);
   const analysisFinalizedRef = useRef(false);
   const yoloPoseCacheRef = useRef<Map<number, PosePoint[] | null>>(new Map());
-  const poseReplacementCacheRef = useRef<
-    Map<number, Map<number, PosePoint>>
-  >(new Map());
+  const poseReplacementCacheRef = useRef<Map<number, Map<number, PosePoint>>>(
+    new Map(),
+  );
+  const toggleAnalysisPause = useCallback(() => {
+    analysisPausedRef.current = !analysisPausedRef.current;
+    setIsAnalysisPaused(analysisPausedRef.current);
+  }, []);
+  const resetAnalysisPause = useCallback(() => {
+    analysisPausedRef.current = false;
+    setIsAnalysisPaused(false);
+  }, []);
 
   useEffect(() => {
     if (!videoURL || dominantHand === null) return;
@@ -85,6 +97,7 @@ export function usePoseDetection(props: UsePoseDetectionProps) {
     if (!video) return;
 
     let cancelled = false;
+    analysisPausedRef.current = false;
     setDownloadingResource(null);
     const playbackRate = fastAnalysis ? 1 : 0.6;
     setIsAnalyzing(true);
@@ -95,6 +108,7 @@ export function usePoseDetection(props: UsePoseDetectionProps) {
         video.crossOrigin = "anonymous";
         video.onloadedmetadata = () => {
           if (!Number.isFinite(video.duration) || video.duration <= 0) {
+            resetAnalysisPause();
             setIsAnalyzing(false);
             setErrorFeedback("⚠️ Video duration is unavailable for analysis.");
             return;
@@ -106,6 +120,7 @@ export function usePoseDetection(props: UsePoseDetectionProps) {
             clipRange?.end ?? video.duration,
           );
           if (clipStart >= clipEnd) {
+            resetAnalysisPause();
             setIsAnalyzing(false);
             setErrorFeedback(
               "⚠️ The selected video clip has no usable duration.",
@@ -123,6 +138,8 @@ export function usePoseDetection(props: UsePoseDetectionProps) {
 
           const canvas = canvasRef.current;
           if (!canvas) {
+            resetAnalysisPause();
+            setIsAnalyzing(false);
             setErrorFeedback("⚠️ Unable to prepare video analysis.");
             return;
           }
@@ -172,10 +189,19 @@ export function usePoseDetection(props: UsePoseDetectionProps) {
 
           const startPlayback = async () => {
             if (cancelled) return;
+            while (analysisPausedRef.current && !cancelled) {
+              await new Promise<void>((resolve) => setTimeout(resolve, 100));
+            }
+            if (cancelled) return;
             await seekVideoTo(video, clipStart);
+            if (cancelled) return;
+            while (analysisPausedRef.current && !cancelled) {
+              await new Promise<void>((resolve) => setTimeout(resolve, 100));
+            }
             if (cancelled) return;
             lastVideoTimeRef.current = -1;
             video.playbackRate = playbackRate;
+            resetAnalysisPause();
             setIsAnalyzing(false);
             video.onplaying = () => startDetectingRef.current();
             video.ontimeupdate = () => {
@@ -201,10 +227,12 @@ export function usePoseDetection(props: UsePoseDetectionProps) {
             detectProps,
             yoloPoseCacheRef,
             poseReplacementCacheRef,
+            analysisPausedRef,
             setAnalysisProgress,
             setIsAnalyzing,
             onDownloadStatusChange: setDownloadingResource,
             setErrorFeedback,
+            onAnalysisPauseReset: resetAnalysisPause,
             onAnalysisReady: startPlayback,
           });
         };
@@ -214,6 +242,8 @@ export function usePoseDetection(props: UsePoseDetectionProps) {
 
     void init().catch((err) => {
       console.error("Initialization failed:", err);
+      resetAnalysisPause();
+      setIsAnalyzing(false);
       setErrorFeedback("⚠️ Unable to initialize pose detection.");
     });
 
@@ -226,9 +256,19 @@ export function usePoseDetection(props: UsePoseDetectionProps) {
         video.ontimeupdate = null;
       }
     };
-  }, [videoURL, dominantHand, fastAnalysis, setDownloadingResource]);
+  }, [
+    videoURL,
+    analysisRunId,
+    dominantHand,
+    fastAnalysis,
+    setDownloadingResource,
+    resetAnalysisPause,
+  ]);
 
   return {
+    isAnalysisPaused,
+    toggleAnalysisPause,
+    resetAnalysisPause,
     topFramesRef,
     kneeFramesRef,
     latestMeasurementsRef,

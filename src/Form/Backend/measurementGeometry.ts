@@ -19,6 +19,18 @@ export function calculateHorizontalDistance(
   return Math.abs(a.x - b.x);
 }
 
+export function getFlareDirection(
+  dominantHand: "right" | "left" | null,
+  rightShoulder: Pick<LandmarkPosition, "x">,
+  leftShoulder: Pick<LandmarkPosition, "x">,
+) {
+  const isFacingCamera = rightShoulder.x < leftShoulder.x;
+  const isRightHand = dominantHand === "right";
+
+  // A front-facing person's right side appears on the viewer's left.
+  return isRightHand === isFacingCamera ? -1 : 1;
+}
+
 export function calculateAngle(
   a: LandmarkPosition,
   b: LandmarkPosition,
@@ -99,6 +111,16 @@ function median(values: number[]): number {
     : (sorted[middle - 1] + sorted[middle]) / 2;
 }
 
+function average(values: number[]): number {
+  const finiteValues = values.filter(Number.isFinite);
+  if (finiteValues.length === 0) return 0;
+
+  return (
+    finiteValues.reduce((sum, value) => sum + value, 0) /
+    finiteValues.length
+  );
+}
+
 export function averageTopFrames(
   frames: TopFrame[],
   kneeAngle: number,
@@ -119,23 +141,27 @@ export function averageTopFrames(
 
   const medianOf = (getValue: (frame: TopFrame) => number) =>
     median(topFrames.map(getValue));
+  const averageOf = (getValue: (frame: TopFrame) => number) =>
+    average(visibleFrames.map(getValue));
   const shoulderDistance = median(
     visibleFrames.map((frame) => frame.shoulderDistance),
   );
-  const flareRatios = topFrames
+  const flareRatios = visibleFrames
     .filter((frame) => frame.shoulderDistance > 0)
-    .map((frame) => Math.abs(frame.flare) / frame.shoulderDistance);
-  const averageFlareRatio =
-    flareRatios.length > 0
-      ? flareRatios.reduce((sum, ratio) => sum + ratio, 0) / flareRatios.length
-      : 0;
+    .map((frame) => frame.flare / frame.shoulderDistance);
+  const averageFlareRatio = average(flareRatios);
+  const feetDistanceRatios = visibleFrames
+    .filter((frame) => frame.hipDistance > 0)
+    .map((frame) => frame.feetDistance / frame.hipDistance);
 
   return {
     wristY: medianOf((frame) => frame.wristY),
     flare: averageFlareRatio * shoulderDistance,
     shoulderDistance,
-    feetDistance: median(visibleFrames.map((frame) => frame.feetDistance)),
-    hipDistance: median(visibleFrames.map((frame) => frame.hipDistance)),
+    flareRatios,
+    feetDistance: averageOf((frame) => frame.feetDistance),
+    hipDistance: averageOf((frame) => frame.hipDistance),
+    feetDistanceRatios,
     kneeAngle,
   };
 }
@@ -174,7 +200,7 @@ export function averageKneeMeasurements(frames: KneeFrame[]) {
     kneeAngle: distanceAngles.length > 0 ? median(distanceAngles) : null,
     kneeFlare:
       flareFrames.length > 0
-        ? median(flareFrames.map((frame) => frame.kneeFlare))
+        ? average(flareFrames.map((frame) => frame.kneeFlare))
         : null,
   };
 }

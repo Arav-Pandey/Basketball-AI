@@ -61,8 +61,8 @@ export const COCO_KEYPOINT_NAMES = [
   "Right hip",
   "Left knee",
   "Right knee",
-  "Left ankle",
-  "Right ankle",
+  "Left feet",
+  "Right feet",
 ] as const;
 
 export interface YoloCocoKeypoint {

@@ -6,6 +6,7 @@ export interface DisplayProps {
   videoRef: React.RefObject<HTMLVideoElement | null>;
   canvasRef: React.RefObject<HTMLCanvasElement | null>;
   rewatchFeedback: () => void;
+  rerunAnalysis: () => void;
   retake: () => void;
   prevMeasurements: prevMeasurements;
   hasPreviousMeasurements: boolean;
@@ -28,6 +29,8 @@ export interface DisplayProps {
   kneeFlareFeedback: string | null;
   overallScore: number | null;
   isAnalyzing: boolean;
+  isAnalysisPaused: boolean;
+  onToggleAnalysisPause: () => void;
   isAnalysisComplete: boolean;
   onDismissError: () => void;
   fastAnalysis: boolean;

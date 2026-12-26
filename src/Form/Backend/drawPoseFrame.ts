@@ -74,6 +74,14 @@ export function drawPoseFrame(
   video: HTMLVideoElement,
   landmarks: PosePoint[] | null,
 ) {
+  if (
+    canvas.width !== video.clientWidth ||
+    canvas.height !== video.clientHeight
+  ) {
+    canvas.width = video.clientWidth;
+    canvas.height = video.clientHeight;
+  }
+
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   if (!landmarks) return null;
 

@@ -2,6 +2,7 @@ import type { PoseLandmarker } from "@mediapipe/tasks-vision";
 import {
   calculateAngle,
   calculateDistance,
+  getFlareDirection,
 } from "../Form/Backend/calculations";
 
 function getFlareFeedback(
@@ -20,23 +21,23 @@ function getFlareFeedback(
   )
     return "⚠️ Arms not fully visible. Unable to calculate elbow feedback.";
   if (flareDistance > 0.15) return "⚠️ Elbow too wide";
-  if (flareDistance < 0.01) return "⚠️ Elbow is tucked inside too much";
+  if (flareDistance < 0) return "⚠️ Elbow is tucked inside too much";
   if (elbowAngle < 40) return "⚠️ Arm angle too tight";
   return "✅ Good elbow alignment";
 }
 
-function getAnkleFeedback(
-  anklesVisible: boolean,
+function getFeetFeedback(
+  feetVisible: boolean,
   shouldersVisible: boolean,
-  ankleDistance: number | null,
+  feetDistance: number | null,
   shoulderDistance: number | null,
 ) {
-  if (!anklesVisible) return "⚠️ Unable to detect ankles.";
+  if (!feetVisible) return "⚠️ Unable to detect feet.";
   if (!shouldersVisible || shoulderDistance === null)
     return "⚠️ Unable to calculate shoulder distance.";
-  if (ankleDistance === null) return "⚠️ Unable to calculate ankle distance.";
-  if (ankleDistance < shoulderDistance - 0.05) return "⚠️ Feet too close";
-  if (ankleDistance > shoulderDistance + 0.05) return "⚠️ Feet too far";
+  if (feetDistance === null) return "⚠️ Unable to calculate feet distance.";
+  if (feetDistance < shoulderDistance - 0.05) return "⚠️ Feet too close";
+  if (feetDistance > shoulderDistance + 0.05) return "⚠️ Feet too far";
   return "✅ Good foot spacing";
 }
 
@@ -67,7 +68,7 @@ interface Props {
   canvasRef: React.RefObject<HTMLCanvasElement | null>;
   poseLandmarker: PoseLandmarker;
   dominantHand: "left" | "right" | null;
-  setAnkleFeedback: React.Dispatch<React.SetStateAction<string>>;
+  setFeetFeedback: React.Dispatch<React.SetStateAction<string>>;
   setKneeFeedback: React.Dispatch<React.SetStateAction<string>>;
   setFlareFeedback: React.Dispatch<React.SetStateAction<string>>;
   setBendFeedback: React.Dispatch<React.SetStateAction<string>>;
@@ -82,7 +83,7 @@ export default function detect({
   canvasRef,
   poseLandmarker,
   dominantHand,
-  setAnkleFeedback,
+  setFeetFeedback,
   setKneeFeedback,
   setFlareFeedback,
   setBendFeedback,
@@ -166,13 +167,13 @@ export default function detect({
     const leftShoulder = landmarks[11];
     const elbow = dominantHand === "right" ? landmarks[14] : landmarks[13];
     const wrist = dominantHand === "right" ? landmarks[16] : landmarks[15];
-    const rightAnkle = landmarks[28];
-    const leftAnkle = landmarks[27];
+    const rightFeet = landmarks[28];
+    const leftFeet = landmarks[27];
     const rightKnee = landmarks[26];
     const leftKnee = landmarks[25];
     const hip = dominantHand === "right" ? landmarks[24] : landmarks[23];
     const knee = dominantHand === "right" ? landmarks[26] : landmarks[25];
-    const ankle = dominantHand === "right" ? landmarks[28] : landmarks[27];
+    const feet = dominantHand === "right" ? landmarks[28] : landmarks[27];
 
     const shoulderVisible = shoulder.visibility >= VIS_THRESHOLD;
 
@@ -183,9 +184,9 @@ export default function detect({
     const shouldersVisible =
       rightShoulder.visibility >= VIS_THRESHOLD &&
       leftShoulder.visibility >= VIS_THRESHOLD;
-    const anklesVisible =
-      leftAnkle.visibility >= VIS_THRESHOLD &&
-      rightAnkle.visibility >= VIS_THRESHOLD;
+    const feetVisible =
+      leftFeet.visibility >= VIS_THRESHOLD &&
+      rightFeet.visibility >= VIS_THRESHOLD;
     const kneesVisible =
       leftKnee.visibility >= VIS_THRESHOLD &&
       rightKnee.visibility > VIS_THRESHOLD;
@@ -199,19 +200,19 @@ export default function detect({
       leftShoulder.visibility >= VIS_THRESHOLD &&
       elbow.visibility >= VIS_THRESHOLD &&
       wrist.visibility >= VIS_THRESHOLD &&
-      rightAnkle.visibility >= VIS_THRESHOLD &&
-      leftAnkle.visibility >= VIS_THRESHOLD &&
+      rightFeet.visibility >= VIS_THRESHOLD &&
+      leftFeet.visibility >= VIS_THRESHOLD &&
       rightKnee.visibility >= VIS_THRESHOLD &&
       leftKnee.visibility >= VIS_THRESHOLD &&
       hip.visibility >= VIS_THRESHOLD &&
       knee.visibility >= VIS_THRESHOLD &&
-      ankle.visibility >= VIS_THRESHOLD;
+      feet.visibility >= VIS_THRESHOLD;
 
     setErrorFeedback(
       keypointsVisibleEnough ? "" : "⚠️ Keypoints not visible enough.",
     );
 
-    let ankleDistance: number | null = null;
+    let feetDistance: number | null = null;
     let kneeDistance: number | null = null;
     let hipDistance: number | null = null;
     let shoulderDistance: number | null = null;
@@ -219,8 +220,8 @@ export default function detect({
     let elbowAngle: number | null = null;
     let kneeAngle: number | null = null;
 
-    if (hipVisible && kneesVisible && anklesVisible) {
-      kneeAngle = calculateAngle(hip, knee, ankle, aspectRatio);
+    if (hipVisible && kneesVisible && feetVisible) {
+      kneeAngle = calculateAngle(hip, knee, feet, aspectRatio);
     }
 
     if (shouldersVisible) {
@@ -233,11 +234,17 @@ export default function detect({
 
     if (elbowVisible && shoulderVisible && wristVisible) {
       elbowAngle = calculateAngle(shoulder, elbow, wrist, aspectRatio);
-      flareDistance = Math.abs(elbow.x - shoulder.x) * aspectRatio;
+      const flareDirection = getFlareDirection(
+        dominantHand,
+        rightShoulder,
+        leftShoulder,
+      );
+      flareDistance =
+        (elbow.x - shoulder.x) * aspectRatio * flareDirection;
     }
 
-    if (anklesVisible) {
-      ankleDistance = calculateDistance(rightAnkle, leftAnkle, aspectRatio);
+    if (feetVisible) {
+      feetDistance = calculateDistance(rightFeet, leftFeet, aspectRatio);
     }
 
     if (kneesVisible) {
@@ -261,11 +268,11 @@ export default function detect({
       ),
     );
 
-    setAnkleFeedback(
-      getAnkleFeedback(
-        anklesVisible,
+    setFeetFeedback(
+      getFeetFeedback(
+        feetVisible,
         shouldersVisible,
-        ankleDistance,
+        feetDistance,
         shoulderDistance,
       ),
     );
@@ -278,7 +285,7 @@ export default function detect({
   } else {
     setFlareFeedback("⚠️ Unable to detect arms. Please reposition yourself.");
 
-    setAnkleFeedback("⚠️ Unable to detect ankles.");
+    setFeetFeedback("⚠️ Unable to detect feet.");
     setKneeFeedback("⚠️ Unable to detect knees.");
     setBendFeedback("⚠️ Unable to calculate knee bend.");
 
@@ -290,7 +297,7 @@ export default function detect({
       canvasRef,
       poseLandmarker,
       dominantHand,
-      setAnkleFeedback,
+      setFeetFeedback,
       setKneeFeedback,
       setFlareFeedback,
       setBendFeedback,

@@ -3,7 +3,7 @@ import HandOverlay from "../HandOverlay";
 interface Props {
   videoRef: React.RefObject<HTMLVideoElement | null>;
   canvasRef: React.RefObject<HTMLCanvasElement | null>;
-  ankleFeedback: string | null;
+  feetFeedback: string | null;
   kneeFeedback: string | null;
   flareFeedback: string | null;
   bendFeedback: string | null;
@@ -16,7 +16,7 @@ interface Props {
 export default function DisplayLive({
   videoRef,
   canvasRef,
-  ankleFeedback,
+  feetFeedback,
   kneeFeedback,
   flareFeedback,
   errorFeedback,
@@ -50,12 +50,12 @@ export default function DisplayLive({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
             <div>
               <p className="text-orange-300 text-xs uppercase font-semibold tracking-widest">
-                Ankle Placement
+                Feet Placement
               </p>
               <p className="text-white text-xs sm:text-sm font-medium mt-1">
-                {ankleFeedback === null || ankleFeedback === ""
+                {feetFeedback === null || feetFeedback === ""
                   ? "N/A"
-                  : ankleFeedback}
+                  : feetFeedback}
               </p>
             </div>
             <div>

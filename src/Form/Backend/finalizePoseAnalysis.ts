@@ -8,8 +8,11 @@ import {
   getBendFeedback,
   getFlareFeedbackFromValues,
   getFeetDistanceFeedback,
+  getKneeFlareFeedback,
   getKneeDistanceFeedback,
   getSimilarityFeedback,
+} from "./feedbackText";
+import {
   scoreBendAngle,
   scoreElbowFlare,
   scoreFeetDistance,
@@ -40,7 +43,9 @@ export function finalizePoseAnalysis(props: DetectProps) {
     setKneeDistanceScore,
     setKneeFeedback,
     setKneeFlareScore,
+    setKneeFlareFeedback,
     setSimilarityFeedback,
+    dominantHand,
   } = props;
 
   const averagedLowestKnee = averageLowestKneeAngles(
@@ -62,12 +67,13 @@ export function finalizePoseAnalysis(props: DetectProps) {
 
   let flareScore: number | null = null;
   if (best.shoulderDistance > 0) {
+    console.log("Elbow flare diagnostics", {
+      averageRatio: best.flare / best.shoulderDistance,
+      frameRatios: best.flareRatios,
+    });
     flareScore = scoreElbowFlare(best.flare, best.shoulderDistance);
     setFlareFeedback(
-      getFlareFeedbackFromValues(
-        best.flare,
-        best.shoulderDistance,
-      ),
+      getFlareFeedbackFromValues(best.flare, best.shoulderDistance),
     );
   }
   setFlareScore(flareScore);
@@ -86,11 +92,13 @@ export function finalizePoseAnalysis(props: DetectProps) {
     feetDistanceScore = scoreFeetDistance(
       best.feetDistance,
       best.hipDistance,
+      best.feetDistanceRatios,
     );
     setFeetFeedback(
       getFeetDistanceFeedback(
         best.feetDistance,
         best.hipDistance,
+        best.feetDistanceRatios,
       ),
     );
   }
@@ -118,9 +126,12 @@ export function finalizePoseAnalysis(props: DetectProps) {
 
   const kneeFlareScore =
     kneeMeasurements.kneeFlare !== null
-      ? scoreKneeFlare(kneeMeasurements.kneeFlare)
+      ? scoreKneeFlare(kneeMeasurements.kneeFlare, dominantHand)
       : null;
   setKneeFlareScore(kneeFlareScore);
+  setKneeFlareFeedback(
+    getKneeFlareFeedback(kneeMeasurements.kneeFlare, dominantHand),
+  );
 
   if (best.flare !== 0 && best.wristY !== 0) {
     similarityRef.current = getSimilarity(best, curryBaseline);

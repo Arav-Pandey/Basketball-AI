@@ -1,4 +1,4 @@
-import { Pause, Play } from "lucide-react";
+import { Pause, Play, RotateCcw } from "lucide-react";
 import { useEffect, useState } from "react";
 import { handleRewatch, handleSeek, togglePause } from "./DisplayHelpers";
 import type { YoloDownloadResource } from "../Backend/yolo26Pose";
@@ -87,6 +87,8 @@ interface Props {
   videoRef: React.RefObject<HTMLVideoElement | null>;
   canvasRef: React.RefObject<HTMLCanvasElement | null>;
   isAnalyzing: boolean;
+  isAnalysisPaused: boolean;
+  onToggleAnalysisPause: () => void;
   fastAnalysis: boolean;
   onToggleFastAnalysis: () => void;
   analysisProgress: number;
@@ -94,6 +96,8 @@ interface Props {
   hasPreviousMeasurements: boolean;
   onShowComparison: () => void;
   rewatchFeedback: () => void;
+  rerunAnalysis: () => void;
+  isAnalysisComplete: boolean;
   onRetake: () => void;
 }
 
@@ -101,6 +105,8 @@ export default function AnalysisVideoPlayer({
   videoRef,
   canvasRef,
   isAnalyzing,
+  isAnalysisPaused,
+  onToggleAnalysisPause,
   fastAnalysis,
   onToggleFastAnalysis,
   analysisProgress,
@@ -108,9 +114,11 @@ export default function AnalysisVideoPlayer({
   hasPreviousMeasurements,
   onShowComparison,
   rewatchFeedback,
+  rerunAnalysis,
+  isAnalysisComplete,
   onRetake,
 }: Props) {
-  const [isPaused, setIsPaused] = useState(false);
+  const [isVideoPaused, setIsVideoPaused] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
 
@@ -120,8 +128,8 @@ export default function AnalysisVideoPlayer({
 
     const updateCurrentTime = () => setCurrentTime(video.currentTime);
     const updateDuration = () => setDuration(video.duration);
-    const markPlaying = () => setIsPaused(false);
-    const markPaused = () => setIsPaused(true);
+    const markPlaying = () => setIsVideoPaused(false);
+    const markPaused = () => setIsVideoPaused(true);
 
     video.addEventListener("timeupdate", updateCurrentTime);
     video.addEventListener("loadedmetadata", updateDuration);
@@ -147,13 +155,28 @@ export default function AnalysisVideoPlayer({
     duration > 0
       ? Math.min(100, Math.max(0, (currentTime / duration) * 100))
       : 0;
+  const isPaused = isAnalyzing ? isAnalysisPaused : isVideoPaused;
 
   return (
     <div className="grid w-full max-w-6xl grid-cols-2 items-center gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,4fr)_minmax(0,1fr)] sm:gap-6">
       <div className="col-start-1 row-start-2 min-w-0 justify-self-stretch sm:col-auto sm:row-auto sm:justify-self-end">
         <button
-          onClick={() => togglePause(videoRef, isAnalyzing, setIsPaused)}
-          disabled={isAnalyzing}
+          type="button"
+          onClick={() =>
+            isAnalyzing
+              ? onToggleAnalysisPause()
+              : togglePause(videoRef, false, setIsVideoPaused)
+          }
+          aria-label={
+            isAnalyzing
+              ? isAnalysisPaused
+                ? "Resume analysis"
+                : "Pause analysis"
+              : isVideoPaused
+                ? "Resume video"
+                : "Pause video"
+          }
+          aria-pressed={isPaused}
           className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-zinc-600 bg-zinc-800 px-2 py-3 text-xs font-semibold text-white shadow-lg transition hover:bg-zinc-700 hover:brightness-110 active:scale-95 sm:w-auto sm:px-5 sm:py-4 sm:text-base"
         >
           {isPaused ? <Play size={18} /> : <Pause size={18} />}
@@ -195,21 +218,27 @@ export default function AnalysisVideoPlayer({
                 role="status"
                 aria-live="polite"
               >
-                <div className="h-10 w-10 animate-spin rounded-full border-4 border-orange-300/25 border-t-orange-300" />
+                {!isAnalysisPaused && (
+                  <div className="h-10 w-10 animate-spin rounded-full border-4 border-orange-300/25 border-t-orange-300" />
+                )}
                 <div>
                   <p className="text-xl font-bold text-white">
-                    {downloadingResource === "runtime"
-                      ? "Downloading ONNX Runtime"
-                      : downloadingResource === "model"
-                        ? "Downloading YOLO26s-Pose model"
-                        : "Loading analysis"}
+                    {isAnalysisPaused
+                      ? "Analysis paused"
+                      : downloadingResource === "runtime"
+                        ? "Downloading ONNX Runtime"
+                        : downloadingResource === "model"
+                          ? "Downloading YOLO26s-Pose model"
+                          : "Loading analysis"}
                   </p>
                   <p className="mt-1 text-sm text-slate-300">
-                    {downloadingResource
-                      ? "This download is cached for future visits."
-                      : fastAnalysis
-                        ? "Scanning video with faster pose sampling"
-                        : "Preparing pose data before playback"}
+                    {isAnalysisPaused
+                      ? "Resume to continue pose analysis."
+                      : downloadingResource
+                        ? "This download is cached for future visits."
+                        : fastAnalysis
+                          ? "Scanning video with faster pose sampling"
+                          : "Preparing pose data before playback"}
                   </p>
                 </div>
                 {!downloadingResource && (
@@ -247,11 +276,26 @@ export default function AnalysisVideoPlayer({
       </div>
 
       <div className="col-start-2 row-start-2 flex min-w-0 flex-col items-center gap-2 justify-self-stretch sm:col-auto sm:row-auto sm:gap-3 sm:justify-self-start">
+        {isAnalysisComplete && (
+          <button
+            type="button"
+            onClick={rerunAnalysis}
+            disabled={isAnalyzing}
+            className="w-full cursor-pointer rounded-xl border border-orange-400/50 bg-zinc-950/70 px-2 py-3 text-xs font-semibold text-orange-100 shadow-lg transition hover:border-orange-300 hover:bg-orange-500/15 hover:text-white active:scale-95 disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto sm:px-5 sm:py-4 sm:text-base"
+          >
+            <span className="inline-flex items-center justify-center gap-2">
+              <RotateCcw className="h-4 w-4" aria-hidden="true" />
+              <span className="hidden sm:inline">Rerun Analysis</span>
+              <span className="sm:hidden">Rerun</span>
+            </span>
+          </button>
+        )}
+
         <button
           onClick={() =>
             handleRewatch(
               isAnalyzing,
-              setIsPaused,
+              setIsVideoPaused,
               rewatchFeedback,
               setCurrentTime,
             )

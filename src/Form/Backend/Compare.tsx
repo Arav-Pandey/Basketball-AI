@@ -8,7 +8,7 @@ type CompareOverlayProps = CompareProps & {
 interface CompareProps {
   prevMeasurements: prevMeasurements;
   overallScore: number | null;
-  ankleDistanceScore: number | null;
+  feetDistanceScore: number | null;
   kneeDistanceScore: number | null;
   flareScore: number | null;
   kneeFlareScore: number | null;
@@ -18,7 +18,7 @@ interface CompareProps {
 export default function Compare({
   prevMeasurements,
   overallScore,
-  ankleDistanceScore,
+  feetDistanceScore,
   kneeDistanceScore,
   flareScore,
   kneeFlareScore,
@@ -32,9 +32,9 @@ export default function Compare({
       current: overallScore,
     },
     {
-      name: "Ankle Distance",
-      previous: prevMeasurements.ankleDistanceScore,
-      current: ankleDistanceScore,
+      name: "Feet Distance",
+      previous: prevMeasurements.feetDistanceScore,
+      current: feetDistanceScore,
     },
     {
       name: "Elbow Flare",
